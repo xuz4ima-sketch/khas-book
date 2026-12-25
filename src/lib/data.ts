@@ -81,6 +81,44 @@ export function similarBooks(book: Book, n = 6) {
     .map((x) => x.b);
 }
 
+export type ShowcaseKind = "rare" | "hit" | "new" | "pick";
+export const showcaseLabel: Record<ShowcaseKind, string> = {
+  rare: "Редкая книга",
+  hit: "Хит продаж",
+  new: "Новинка",
+  pick: "Выбор магазина",
+};
+
+/**
+ * The home showcase: one rare book, large, and three beside it (a hit, a new book, the shop's pick).
+ * The owner names them in home.json; a missing, hidden or sold-out choice is replaced automatically,
+ * and a book is never shown twice.
+ */
+export function showcase() {
+  const conf = (home as { showcase?: Partial<Record<ShowcaseKind, string>> }).showcase ?? {};
+  const wanted: Partial<Record<ShowcaseKind, string>> = { ...conf, pick: home.bookOfWeek };
+  const fits: Record<ShowcaseKind, (b: Book) => boolean> = {
+    rare: (b) => b.rare,
+    hit: (b) => b.tags.includes("hit"),
+    new: (b) => b.tags.includes("new"),
+    pick: (b) => b.tags.includes("recommended"),
+  };
+  const used = new Set<string>();
+  const take = (kind: ShowcaseKind) => {
+    const named = getBook(wanted[kind] ?? "");
+    const book = named && named.stock > 0 && !used.has(named.slug)
+      ? named
+      : books.find((b) => b.stock > 0 && fits[kind](b) && !used.has(b.slug));
+    if (book) used.add(book.slug);
+    return book ? { kind, book } : null;
+  };
+  // the pick is reserved first, so the automatic choices never take the shop's own pick
+  const pick = take("pick");
+  const main = take("rare");
+  const side = [take("hit"), take("new"), pick].filter((x): x is { kind: ShowcaseKind; book: Book } => !!x);
+  return { main, side };
+}
+
 export { type StockState, LOW_STOCK, stockState, authorsOf } from "./stock";
 
 export const gradeLabel: Record<string, string> = {

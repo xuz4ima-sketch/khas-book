@@ -93,7 +93,7 @@ export default async function BookPage({ params }: Params) {
         </nav>
         </div>
 
-        <article className="book">
+        <article className="book" data-slug={book.slug}>
           <BookGallery slug={book.slug} title={book.title} photos={book.photos} out={state === "out"} />
 
           <div>
@@ -144,6 +144,7 @@ export default async function BookPage({ params }: Params) {
                   ? "Пришлём сообщение с ценой, как только книга появится."
                   : "Стоимость доставки сообщим в WhatsApp после оформления заказа."}
               </p>
+              {state !== "out" && <NotifyButton slug={book.slug} title={book.title} className="restock-btn" restock />}
 
               {(read || listen) && (
                 <div className="free">

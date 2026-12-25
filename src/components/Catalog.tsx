@@ -13,7 +13,7 @@ type Filters = { genre: string; pub: string[]; author: string[]; stock: boolean;
 type Facet = "genre" | "pub" | "author" | "stock" | "cond" | "rare";
 
 const SORTS: { v: Sort; label: string }[] = [
-  { v: "default", label: "Сначала в наличии" },
+  { v: "default", label: "Сначала редкие" },
   { v: "new", label: "Сначала новинки" },
   { v: "popular", label: "Популярные" },
   { v: "cheap", label: "Сначала дешевле" },
@@ -67,10 +67,12 @@ function matches(b: CardBook, f: Filters, skip?: Facet) {
 
 function sortBooks(list: CardBook[], sort: Sort) {
   const inStock = (b: CardBook) => (b.stock > 0 ? 0 : 1);
+  const rare = (b: CardBook) => (b.rare ? 0 : 1);
   const tag = (b: CardBook, t: string) => (b.tags.includes(t) ? 0 : 1);
   const price = (b: CardBook, dir: 1 | -1) => (b.price == null ? Infinity : b.price * dir);
   const by: Record<Sort, (a: CardBook, b: CardBook) => number> = {
-    default: (a, b) => inStock(a) - inStock(b),
+    // rare books open the catalog, the ones you can buy right now first among them
+    default: (a, b) => rare(a) - rare(b) || inStock(a) - inStock(b),
     new: (a, b) => tag(a, "new") - tag(b, "new") || (b.year ?? 0) - (a.year ?? 0) || inStock(a) - inStock(b),
     popular: (a, b) => tag(a, "hit") - tag(b, "hit") || tag(a, "recommended") - tag(b, "recommended") || inStock(a) - inStock(b),
     cheap: (a, b) => inStock(a) - inStock(b) || price(a, 1) - price(b, 1),

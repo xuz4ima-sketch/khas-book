@@ -3,14 +3,18 @@
  *
  *  • A buyer taps "Сообщить о поступлении" on the site → t.me/<bot>?start=n_<slug> → subscribed.
  *  • Every 10 minutes (cron) the worker reads <SITE_URL>/stock.json. When a book someone waits for
- *    is back in stock, each subscriber gets a message with the price and an order button, once.
+ *    arrives, each subscriber gets a message with the price and an order button, once.
+ *  • A book can be waited for while it is in stock too ("next arrival"): every subscription keeps a
+ *    baseline, the stock it was made at (lowered as copies sell). An arrival is stock above it,
+ *    so an out-of-stock wait (baseline 0) fires on the first copy, a restock wait on the next delivery.
  *  • The owner (OWNER_CHAT_ID) is told about new requests and sent notifications, and has
  *    /stats, /check and /demo.
  *
  * Storage: Workers KV, binding SUBS.
- *   s:<slug>:<chat>  subscription (listed per book when it arrives)
+ *   s:<slug>:<chat>  subscription (listed per book when its stock changes); metadata { t, b }, b = baseline
  *   u:<chat>:<slug>  the same, indexed per user (for /list, /stop, the per-user cap)
  *   waiting          JSON array of slugs that have subscribers (one read per cron run instead of a list per book)
+ *   seen             JSON { slug: stock } as of the last run: a book is looked at only when its stock moved
  *
  * Secrets (wrangler secret put): BOT_TOKEN, WEBHOOK_SECRET, OWNER_CHAT_ID (optional).  Var: SITE_URL.
  */
@@ -105,29 +109,32 @@ async function subscribe(env, chat, slug) {
   const book = catalog.books.get(slug);
   if (!book) return send(env, chat, "Не нашли такую книгу. Возможно, её убрали из каталога.");
 
-  if (book.stock > 0) {
-    return send(env, chat, `«${esc(book.title)}» уже в наличии!${book.price != null ? `\nЦена: ${rub(book.price)}` : ""}`,
-      { reply_markup: siteButton(env, "Заказать на сайте", `/book/${slug}/`) });
-  }
-
+  const restock = book.stock > 0;
   const mine = await listAll(env, `u:${chat}:`);
   const already = mine.includes(`u:${chat}:${slug}`);
   if (!already && mine.length >= MAX_SUBS_PER_USER) {
     return send(env, chat, `У вас уже ${MAX_SUBS_PER_USER} подписок — это максимум. Посмотрите список: /list`);
   }
   if (!already) {
-    const meta = { metadata: { t: Date.now() } };
+    const meta = { metadata: { t: Date.now(), b: Math.max(0, book.stock) } };
     await env.SUBS.put(`s:${slug}:${chat}`, "1", meta);
     await env.SUBS.put(`u:${chat}:${slug}`, "1", meta);
     await addWaiting(env, slug);
   }
 
-  await send(env, chat,
-    `Готово! Сообщим, как только появится\n<b>«${esc(book.title)}»</b>${book.author ? `\n${esc(book.author)}` : ""}\n\nВаши подписки: /list · отписаться от всех: /stop`);
+  const head = `<b>«${esc(book.title)}»</b>${book.author ? `\n${esc(book.author)}` : ""}`;
+  const foot = "\n\nВаши подписки: /list · отписаться от всех: /stop";
+  if (restock) {
+    await send(env, chat,
+      `Готово! Сообщим о следующем поступлении\n${head}\n\nСейчас книга есть в наличии${book.price != null ? `, цена ${rub(book.price)}` : ""}.${foot}`,
+      { reply_markup: siteButton(env, "Заказать сейчас", `/book/${slug}/`) });
+  } else {
+    await send(env, chat, `Готово! Сообщим, как только появится\n${head}${foot}`);
+  }
 
   if (!already && env.OWNER_CHAT_ID && !isOwner(env, chat)) {
     const waiting = (await listAll(env, `s:${slug}:`)).length;
-    await send(env, env.OWNER_CHAT_ID, `Новый запрос на книгу <b>«${esc(book.title)}»</b>\nЖдут: ${waiting} ${plural(waiting, "человек", "человека", "человек")}`);
+    await send(env, env.OWNER_CHAT_ID, `Новый запрос${restock ? " о следующем поступлении" : ""} на книгу <b>«${esc(book.title)}»</b>\nЖдут: ${waiting} ${plural(waiting, "человек", "человека", "человек")}`);
   }
 }
 
@@ -161,6 +168,9 @@ async function readWaiting(env) {
 async function addWaiting(env, slug) {
   const w = await readWaiting(env);
   if (!w.includes(slug)) await env.SUBS.put("waiting", JSON.stringify([...w, slug]));
+  // forget the last seen stock, so the next run looks at this book's subscriptions at least once
+  const seen = await readSeen(env);
+  if (slug in seen) { delete seen[slug]; await env.SUBS.put("seen", JSON.stringify(seen)); }
 }
 
 /* ───────────────────────── stock check ───────────────────────── */
@@ -169,29 +179,54 @@ export async function checkStock(env) {
   const catalog = await loadStock(env, true);
   if (!catalog.ok) return { ok: false, error: catalog.error, sent: 0 };
   const waiting = await readWaiting(env);
+  const seen = await readSeen(env);
+  const nextSeen = {};
   let sent = 0;
   const stillWaiting = [];
 
   for (const slug of waiting) {
     const book = catalog.books.get(slug);
-    if (!book || book.stock <= 0) { stillWaiting.push(slug); continue; }
-    let n = 0, retry = false;
-    for (const key of await listAll(env, `s:${slug}:`)) {
-        const chat = key.split(":")[2];
-        const r = await send(env, chat, arrivalText(book), { reply_markup: siteButton(env, "Заказать", `/book/${slug}/`) });
-        if (r.ok) { n++; await removeSub(env, chat, slug); }                // one notification per subscription
-        else if (r.error_code === 403) await forgetUser(env, chat);         // blocked the bot: drop all their subscriptions
-        else if (r.error_code === 400) await removeSub(env, chat, slug);    // chat gone: nothing to retry
-        else retry = true;                                                  // 429 / network: keep it for the next run
+    if (!book) { stillWaiting.push(slug); continue; }
+    nextSeen[slug] = book.stock;
+    if (seen[slug] === book.stock) { stillWaiting.push(slug); continue; } // nothing moved: no KV reads
+
+    let n = 0, left = 0, retry = false;
+    for (const { name: key, metadata } of await listAll(env, `s:${slug}:`, true)) {
+      const chat = key.split(":")[2];
+      const base = baseOf(metadata);
+      if (book.stock <= base) {
+        // copies were sold: the next arrival is counted from what is left
+        if (book.stock < base) await env.SUBS.put(key, "1", { metadata: { ...metadata, b: Math.max(0, book.stock) } });
+        left++;
+        continue;
+      }
+      const r = await send(env, chat, arrivalText(book, base > 0), { reply_markup: siteButton(env, "Заказать", `/book/${slug}/`) });
+      if (r.ok) { n++; await removeSub(env, chat, slug); }                // one notification per subscription
+      else if (r.error_code === 403) await forgetUser(env, chat);         // blocked the bot: drop all their subscriptions
+      else if (r.error_code === 400) await removeSub(env, chat, slug);    // chat gone: nothing to retry
+      else { retry = true; left++; }                                      // 429 / network: keep it for the next run
     }
-    if (retry) stillWaiting.push(slug);
+    if (retry) delete nextSeen[slug];                                     // look at this book again next run
+    if (left) stillWaiting.push(slug);
     sent += n;
     if (n && env.OWNER_CHAT_ID) {
-      await send(env, env.OWNER_CHAT_ID, `Книга <b>«${esc(book.title)}»</b> снова в наличии. Уведомление получили: ${n} ${plural(n, "человек", "человека", "человек")}.`);
+      await send(env, env.OWNER_CHAT_ID, `Книга <b>«${esc(book.title)}»</b> поступила. Уведомление получили: ${n} ${plural(n, "человек", "человека", "человек")}.`);
     }
   }
   if (stillWaiting.length !== waiting.length) await env.SUBS.put("waiting", JSON.stringify(stillWaiting));
+  for (const s of Object.keys(nextSeen)) if (!stillWaiting.includes(s)) delete nextSeen[s];
+  if (JSON.stringify(nextSeen) !== JSON.stringify(seen)) await env.SUBS.put("seen", JSON.stringify(nextSeen));
   return { ok: true, sent };
+}
+
+/** The stock a subscription was made at (0 for an out-of-stock wait and for old subscriptions). */
+const baseOf = (meta) => (meta && Number.isInteger(meta.b) && meta.b > 0 ? meta.b : 0);
+
+async function readSeen(env) {
+  try {
+    const v = JSON.parse((await env.SUBS.get("seen")) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
 }
 
 async function forgetUser(env, chat) {
@@ -272,7 +307,8 @@ async function setup(env, origin) {
 const welcomeText = () =>
   "Ассаляму алейкум! Это бот книжного магазина <b>KHAS BOOK</b>.\n\n" +
   "Если нужной книги нет в наличии, нажмите на её странице на сайте «Сообщить о поступлении» — " +
-  "и как только книга появится, я пришлю сообщение с ценой.\n\nМои подписки: /list";
+  "и как только книга появится, я пришлю сообщение с ценой. Если книга есть, можно ждать следующую партию: " +
+  "кнопка «Сообщить о следующем поступлении».\n\nМои подписки: /list";
 
 const helpText = (owner) =>
   "Я сообщаю о поступлении книг магазина KHAS BOOK.\n\n" +
@@ -280,8 +316,8 @@ const helpText = (owner) =>
   "/list — ваши подписки\n/stop — отписаться от всех" +
   (owner ? "\n\n<b>Для владельца</b>\n/stats — кто чего ждёт\n/check — проверить остатки сейчас\n/demo — пример уведомления" : "");
 
-function arrivalText(book) {
-  const lines = ["<b>Книга появилась в наличии</b>", "", `<b>«${esc(book.title)}»</b>`];
+function arrivalText(book, restock = false) {
+  const lines = [restock ? "<b>Новое поступление</b>" : "<b>Книга появилась в наличии</b>", "", `<b>«${esc(book.title)}»</b>`];
   if (book.author) lines.push(esc(book.author));
   lines.push("", book.price != null ? `Цена: <b>${rub(book.price)}</b>` : "Цена: по запросу");
   if (book.stock <= 3) lines.push(`Осталось ${book.stock} шт. — успейте заказать`);
@@ -291,13 +327,13 @@ function arrivalText(book) {
 
 /* ───────────────────────── helpers ───────────────────────── */
 
-/** KV lists come in pages: always read all of them. */
-async function listAll(env, prefix) {
+/** KV lists come in pages: always read all of them. withMeta: { name, metadata } instead of names. */
+async function listAll(env, prefix, withMeta = false) {
   const names = [];
   let cursor;
   do {
     const page = await env.SUBS.list({ prefix, cursor });
-    for (const k of page.keys) names.push(k.name);
+    for (const k of page.keys) names.push(withMeta ? { name: k.name, metadata: k.metadata } : k.name);
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   return names;

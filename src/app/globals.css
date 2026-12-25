@@ -346,7 +346,7 @@ button, .btn, .chip, .pill { touch-action: manipulation; }
 .btn-card-in:hover { background: var(--paper-2); }
 .btn-card-ghost { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .btn-card-ghost:hover { background: none; box-shadow: inset 0 0 0 1px var(--ink); }
-.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:disabled { opacity: 0.5; cursor: default; scale: none; }
 
 /* ───────────────────────── library block ───────────────────────── */
 .lib {
@@ -1225,9 +1225,28 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 .pager-gap { min-width: 20px; text-align: center; color: var(--ink-3); }
 @media (min-width: 900px) { .pager { margin-top: 44px; gap: 8px; } }
 
-/* the card that opens into the book page: a panel grows out of it, the cover rides on top */
-.veil { position: fixed; inset: 0; z-index: 95; background: #203d4d; pointer-events: auto; will-change: clip-path; }
-.veil-cover { position: fixed; z-index: 96; margin: 0; object-fit: cover; transform-origin: 0 0; pointer-events: none; border-radius: 1px 3px 3px 1px; box-shadow: 0 14px 24px -10px rgba(0, 0, 0, 0.45); will-change: transform; }
+/* a card opens into the book page: the new page, already drawn, grows out of one point in the
+   centre of the screen; the catalog stays in place under it, just dimmed. The header and the
+   mini player do not move. (src/lib/nav.ts) */
+.vt-card .header { view-transition-name: site-header; }
+.vt-card .mini { view-transition-name: mini-player; }
+::view-transition-group(site-header), ::view-transition-group(mini-player) { animation: none; z-index: 2; }
+::view-transition-old(site-header), ::view-transition-old(mini-player) { display: none; }
+::view-transition-new(site-header), ::view-transition-new(mini-player) { animation: none; }
+.vt-card::view-transition-old(root) { animation: vt-stay 0.56s var(--ease) both; }
+.vt-card::view-transition-new(root) {
+  animation: vt-open 0.56s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  transform-origin: 50% 50%;
+}
+@keyframes vt-stay { to { filter: brightness(0.7); } }
+@keyframes vt-open {
+  from { transform: scale(0.05); opacity: 0; clip-path: inset(0 round 180px); }
+  30% { opacity: 1; }
+  to { transform: none; opacity: 1; clip-path: inset(0 round 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; }
+}
 
 /* ───────────────────────── reading room (home) ───────────────────────── */
 .lib-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
@@ -1311,4 +1330,128 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .reader-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .reader-nav .reader-pos { grid-column: 1 / -1; grid-row: 1; }
   .reader-nav .btn { padding: 0 12px; min-width: 0; }
+}
+
+/* ───────────────────────── hover: keys grow a little ─────────────────────────
+   the separate `scale` property composes with each key's own transform (lift, press, centring),
+   so the press still reads while the pointer is on it */
+:is(.btn, .hero-cta, .back-btn, .pager-n, .pager-arrow, .icon-btn, .header .sq, .fav-btn, .chip, .pill, .qty button, .card-qty button, .play, .sort-btn, .restock-btn) {
+  transition-property: transform, box-shadow, background-color, color, scale, opacity;
+}
+@media (hover: hover) {
+  :is(.btn, .hero-cta, .pill, .sort-btn, .restock-btn):hover:not(:disabled) { scale: 1.04; }
+  .btn-wide:hover:not(:disabled) { scale: 1.02; }
+  :is(.back-btn, .chip, .pager-n, .pager-arrow):hover:not(:disabled) { scale: 1.06; }
+  :is(.icon-btn, .header .sq, .fav-btn, .qty button, .card-qty button, .play):hover:not(:disabled) { scale: 1.1; }
+}
+
+/* ───────────────────────── catalog card: − n + right on the card ───────────────────────── */
+.card-qty {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 4px;
+  height: 44px; padding: 3px; border-radius: 12px;
+  background: rgba(8, 22, 30, 0.2);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(238, 243, 245, 0.12);
+  animation: qty-in 0.3s var(--press);
+}
+@keyframes qty-in { from { scale: 0.94; opacity: 0.4; } }
+.card-qty button {
+  height: 38px; border-radius: 9px; display: grid; place-items: center; font-size: 20px; line-height: 1; font-weight: 500;
+  background: linear-gradient(180deg, #ffffff 0%, #e6edf0 100%); color: var(--ink);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 6px -4px rgba(0, 0, 0, 0.6);
+  transition-duration: 0.18s; transition-timing-function: var(--press);
+}
+.card-qty button:active:not(:disabled) { transform: translateY(1px) scale(0.94); box-shadow: inset 0 2px 4px rgba(20, 35, 44, 0.22); transition-duration: 0.06s; }
+.card-qty button:disabled { opacity: 0.35; cursor: default; }
+.card-qty output {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0;
+  font-size: 14px; font-weight: 500; color: var(--c-text, #eef3f5); white-space: nowrap; overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.card-qty output b { font-size: 16px; font-weight: 700; }
+.card-qty output svg { width: 15px; height: 15px; flex: none; animation: check-in 0.4s var(--press); }
+/* on a narrow phone card only the number fits between the keys */
+@media (max-width: 459px) { .card-qty output span, .card-qty output svg { display: none; } }
+
+/* book page: "next arrival" for a book that is on the shelf now, a quiet text key */
+.restock-btn {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start; align-self: flex-start; width: fit-content; margin-top: 2px;
+  padding: 8px 12px 8px 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--accent);
+  background: var(--paper-2); transition-duration: 0.18s; transition-timing-function: var(--press);
+}
+.restock-btn svg { width: 17px; height: 17px; }
+@media (hover: hover) { .restock-btn:hover { background: var(--paper-3); } }
+.restock-btn:active { transform: scale(0.96); transition-duration: 0.06s; }
+
+/* ───────────────────────── showcase (home, between about and catalog) ─────────────────────────
+   a blue band: the rare book large on the left, three smaller ones stacked on the right */
+.show { background: var(--graphite-1); color: var(--on-dark); }
+.show :focus-visible { outline-color: var(--on-dark); }
+.show-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 32px; }
+.show-intro { color: var(--on-dark-2); font-size: 15px; max-width: 46ch; }
+.show-grid { display: grid; gap: 14px; margin-top: 26px; }
+.show .card-book {
+  --c-bg: #274756; --c-mid: #2e5365; --c-hi: #4a7288;
+  box-shadow: inset 0 0 0 1px rgba(238, 243, 245, 0.1), 0 18px 34px -22px rgba(0, 0, 0, 0.75);
+}
+.show .card-book:hover { box-shadow: inset 0 0 0 1px rgba(238, 243, 245, 0.2), 0 24px 40px -22px rgba(0, 0, 0, 0.85); }
+.show .card-book .cover { transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease); }
+@media (hover: hover) { .show .card-book:hover .cover { transform: translateY(-5px); } }
+
+.show-tag {
+  display: inline-block; padding: 5px 9px 4px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; background: rgba(238, 243, 245, 0.12); color: var(--c-text);
+}
+.show-tag-rare { background: #eef3f5; color: var(--ink); }
+.show-author { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--c-text-2); }
+.show-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.show .card-price { color: #fff; }
+.show .card-price s { color: var(--c-text-3); }
+.show .card-low { margin: 0; color: #ff9b91; }
+
+/* the rare book */
+.show-main { display: flex; flex-direction: column; }
+.show-main-link { display: grid; flex: 1; }
+.show-main-stage {
+  display: grid; place-items: center; padding: 28px 22% 30px;
+  background: radial-gradient(120% 90% at 0% 0%, var(--c-hi) 0%, transparent 62%), linear-gradient(180deg, var(--c-mid) 0%, var(--c-bg) 100%);
+}
+.show-main-stage .cover { width: 100%; }
+.show-main-body { padding: 18px 18px 0; }
+.show-main-title { margin-top: 12px; font-family: var(--display); font-weight: 600; font-size: 26px; line-height: 1.08; text-transform: uppercase; letter-spacing: 0.01em; color: var(--c-text); }
+.show-excerpt { margin-top: 12px; font-size: 14px; line-height: 1.55; color: var(--c-text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.show-cond { margin-top: 10px; font-size: 13px; color: var(--c-text-3); }
+.show-main-buy { display: grid; gap: 12px; padding: 16px 18px 18px; }
+.show-main-buy .card-price { font-size: 24px; }
+
+/* the three beside it */
+.show-side { display: grid; gap: 14px; }
+.show-item { display: flex; flex-direction: column; }
+.show-item-link { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; padding: 14px 14px 0; }
+.show-item-cover .cover { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 10px 18px -8px rgba(0, 0, 0, 0.7); }
+.show-item-title { margin-top: 9px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--c-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.show-item-buy { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px; padding: 12px 14px 14px; }
+.show-item-buy .card-price { font-size: 18px; }
+.show-item-buy .show-price { flex-direction: column; gap: 0; }
+
+@media (min-width: 700px) {
+  .show-main-link { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); }
+  .show-main-stage { padding: 34px 28px; }
+  .show-main-body { padding: 30px 28px 0 6px; align-self: center; }
+  .show-main-buy { grid-template-columns: auto minmax(0, 240px); align-items: center; justify-content: space-between; padding: 18px 28px 24px; }
+}
+@media (min-width: 1000px) {
+  .show-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; margin-top: 36px; }
+  .show-side { gap: 18px; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .show-main-link { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .show-main-stage { padding: 40px 30% 36px; }
+  .show-main-body { padding: 22px 26px 0; align-self: start; }
+  .show-main-title { font-size: 30px; }
+  .show-item-link { grid-template-columns: 92px minmax(0, 1fr); gap: 18px; padding: 18px 18px 0; }
+  .show-item-buy { padding: 12px 18px 18px 128px; }
+}
+@media (min-width: 1200px) {
+  .show-main-link { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; }
+  .show-main-stage { padding: 44px 40px; }
+  .show-main-body { padding: 36px 32px 0 8px; align-self: center; }
+  .show-main-title { font-size: 34px; }
 }

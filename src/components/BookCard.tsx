@@ -18,7 +18,7 @@ export const toCard = (b: Book): CardBook => ({
 export default function BookCard({ book, week = false }: { book: CardBook; week?: boolean }) {
   const state = stockState(book);
   const badges: { text: string; cls: string }[] = [];
-  if (week) badges.push({ text: "Книга недели", cls: "badge-accent" });
+  if (week) badges.push({ text: "Выбор магазина", cls: "badge-accent" });
   if (book.rare) badges.push({ text: "Редкое", cls: "badge-accent" });
   if (book.condition === "used") badges.push({ text: "Б/у", cls: "badge-light" });
   if (book.tags.includes("new")) badges.push({ text: "Новинка", cls: "" });

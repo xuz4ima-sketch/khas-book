@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { addToCart, cart, favorites, notifyList, toggleFavorite } from "@/lib/store";
+import { addToCart, cart, favorites, notifyList, setCartQty, toggleFavorite } from "@/lib/store";
 import { goal } from "@/lib/metrika";
 import { toast } from "@/lib/toast";
 import { rub } from "@/lib/format";
@@ -47,46 +47,86 @@ export function AddToCartButton({ slug, title, stock, className = "btn btn-prima
   );
 }
 
-/** Compact buy button for catalog cards: cart when in stock, "notify" when not. */
-export function CardBuyButton({ slug, title, price, stock }: Props) {
+/**
+ * Compact buy control for catalog cards: "В корзину" when the book is not in the cart yet,
+ * then a − n + stepper right on the card; − at one copy takes the book out of the cart.
+ * Out of stock: "notify" instead.
+ */
+export function CardBuyButton({ slug, title, stock }: Props) {
   const inCart = cart.use().find((l) => l.slug === slug)?.qty ?? 0;
   if (stock <= 0) return <NotifyButton slug={slug} title={title} className="btn btn-card btn-card-ghost" short />;
+  if (!inCart) {
+    return (
+      <button
+        className="btn btn-card"
+        aria-label={`Добавить «${title}» в корзину`}
+        onClick={() => {
+          haptic(12);
+          addToCart(slug, 1, stock);
+          toast({ msg: `«${title}» в корзине`, href: "/cart/", linkText: "Оформить" });
+        }}
+      >
+        <CartIcon /> В корзину
+      </button>
+    );
+  }
   const full = inCart >= stock;
   return (
-    <button
-      className={inCart ? "btn btn-card btn-card-in" : "btn btn-card"}
-      disabled={full}
-      aria-label={inCart ? `«${title}» в корзине: ${inCart}. Добавить ещё` : `Добавить «${title}» в корзину`}
-      onClick={() => {
-        haptic(12);
-        addToCart(slug, 1, stock);
-        toast({ msg: `«${title}» в корзине`, href: "/cart/", linkText: "Оформить" });
-      }}
-    >
-      {inCart ? <><CheckIcon /> В корзине{inCart > 1 ? ` · ${inCart}` : ""}</> : <><CartIcon /> В корзину</>}
-    </button>
+    <div className="card-qty" role="group" aria-label={`«${title}» в корзине`}>
+      <button
+        aria-label={inCart === 1 ? "Убрать из корзины" : "Меньше"}
+        onClick={() => {
+          haptic(inCart === 1 ? 14 : 6);
+          setCartQty(slug, inCart - 1);
+          if (inCart === 1) toast({ msg: `Убрали из корзины: «${title}»` });
+        }}
+      >
+        −
+      </button>
+      <output aria-live="polite"><CheckIcon /><b>{inCart}</b><span> в корзине</span></output>
+      <button
+        aria-label="Больше"
+        disabled={full}
+        title={full ? "Больше экземпляров нет" : undefined}
+        onClick={() => { haptic(8); setCartQty(slug, inCart + 1); }}
+      >
+        +
+      </button>
+    </div>
   );
 }
 
-export function NotifyButton({ slug, title, className = "btn btn-primary", short = false }: { slug: string; title: string; className?: string; short?: boolean }) {
+/**
+ * "Tell me when it comes": for a book that is out of stock, and also for one on the shelf now
+ * (restock): then the bot writes when the next copies arrive.
+ */
+export function NotifyButton({ slug, title, className = "btn btn-primary", short = false, restock = false }: {
+  slug: string; title: string; className?: string; short?: boolean; restock?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const subscribed = notifyList.use().includes(slug);
 
   const mark = (channel: "telegram" | "whatsapp") => {
     notifyList.set((l) => (l.includes(slug) ? l : [...l, slug]));
-    goal("notify", { book: slug, channel });
+    goal("notify", { book: slug, channel, restock });
   };
+
+  const label = subscribed
+    ? (short ? "Сообщим" : restock ? "Сообщим о поступлении" : "Уведомление включено")
+    : short ? "Сообщить" : restock ? "Сообщить о следующем поступлении" : "Сообщить о поступлении";
 
   return (
     <>
       <button className={className} onClick={() => setOpen(true)}>
-        <BellIcon /> {subscribed ? (short ? "Сообщим" : "Уведомление включено") : short ? "Сообщить" : "Сообщить о поступлении"}
+        <BellIcon /> {label}
       </button>
       {open && (
         <Sheet onClose={() => setOpen(false)} label="Уведомление о поступлении">
-          <h2>Сообщим, когда книга появится</h2>
+          <h2>{restock ? "Сообщим о следующем поступлении" : "Сообщим, когда книга появится"}</h2>
           <p>
-            «{title}» сейчас нет в наличии. Как только найдём экземпляр, сразу пришлём сообщение с ценой и ссылкой на заказ.
+            {restock
+              ? <>«{title}» сейчас есть в наличии. Когда придёт новая партия, пришлём сообщение с ценой и ссылкой на заказ.</>
+              : <>«{title}» сейчас нет в наличии. Как только найдём экземпляр, сразу пришлём сообщение с ценой и ссылкой на заказ.</>}
           </p>
           <div className="sheet-actions">
             <a className="btn btn-primary" href={tgNotifyLink(slug)} target="_blank" rel="noopener" onClick={() => mark("telegram")}>
@@ -94,13 +134,15 @@ export function NotifyButton({ slug, title, className = "btn btn-primary", short
             </a>
             <a
               className="btn btn-ghost"
-              href={waLink(`Здравствуйте! Сообщите, пожалуйста, когда появится книга «${title}».`)}
+              href={waLink(restock
+                ? `Здравствуйте! Сообщите, пожалуйста, о следующем поступлении книги «${title}».`
+                : `Здравствуйте! Сообщите, пожалуйста, когда появится книга «${title}».`)}
               target="_blank" rel="noopener" onClick={() => mark("whatsapp")}
             >
               <ChatIcon /> Попросить в WhatsApp
             </a>
           </div>
-          <p className="sheet-foot">В Telegram откроется бот: нажмите в нём «Запустить». Сообщение с ценой придёт само, как только книга появится. Отписаться — командой /stop.</p>
+          <p className="sheet-foot">В Telegram откроется бот: нажмите в нём «Запустить». Сообщение с ценой придёт само, как только книга {restock ? "поступит снова" : "появится"}. Отписаться — командой /stop.</p>
         </Sheet>
       )}
     </>

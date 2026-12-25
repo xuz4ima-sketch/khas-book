@@ -56,6 +56,11 @@ export function addToCart(slug: string, qty = 1, max = 99) {
   });
 }
 
+/** Sets the quantity of a line; 0 or less takes the book out of the cart. */
+export function setCartQty(slug: string, qty: number) {
+  cart.set((lines) => (qty <= 0 ? lines.filter((l) => l.slug !== slug) : lines.map((l) => (l.slug === slug ? { ...l, qty } : l))));
+}
+
 export function toggleFavorite(slug: string) {
   favorites.set((f) => (f.includes(slug) ? f.filter((s) => s !== slug) : [slug, ...f]));
 }

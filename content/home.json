@@ -1,9 +1,26 @@
 {
   "bookOfWeek": "obnovi-svoyu-molitvu",
   "bookOfWeekNote": "Книга о том, как вернуть молитве сердце. Подойдёт и тем, кто молится давно, и тем, кто только начал.",
+  "showcase": {
+    "rare": "bulyug-al-maram",
+    "hit": "sorok-hadisov-an-navavi",
+    "new": "klyuchi-blizosti"
+  },
   "shelves": [
-    { "title": "Новинки", "tag": "new", "href": "/catalog/?sort=new" },
-    { "title": "Хиты", "tag": "hit", "href": "/catalog/?sort=popular" },
-    { "title": "Советует магазин", "tag": "recommended", "href": "/catalog/" }
+    {
+      "title": "Новинки",
+      "tag": "new",
+      "href": "/catalog/?sort=new"
+    },
+    {
+      "title": "Хиты",
+      "tag": "hit",
+      "href": "/catalog/?sort=popular"
+    },
+    {
+      "title": "Советует магазин",
+      "tag": "recommended",
+      "href": "/catalog/"
+    }
   ]
 }

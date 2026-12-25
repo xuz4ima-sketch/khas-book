@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import Catalog from "@/components/Catalog";
 import LibraryRooms from "@/components/LibraryRooms";
+import Showcase from "@/components/Showcase";
 import { toCard } from "@/components/BookCard";
 import { ArrowRightIcon, ChatIcon, TelegramIcon } from "@/components/Icons";
 import { books, genres, home, library, settings } from "@/lib/data";
@@ -63,6 +64,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ── Showcase: the rare book large, a hit, a new book and the shop's pick beside it ── */}
+      <Showcase />
 
       <div className="wrap cat-intro" id="catalog">
         <h2 className="page-title">Исламские книги</h2>

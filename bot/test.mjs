@@ -4,15 +4,15 @@ import worker from "./worker.js";
 
 /* ── fakes ── */
 class FakeKV {
-  constructor() { this.m = new Map(); this.writes = 0; }
+  constructor() { this.m = new Map(); this.meta = new Map(); this.writes = 0; }
   async get(k) { return this.m.has(k) ? this.m.get(k) : null; }
-  async put(k, v) { this.writes++; this.m.set(k, String(v)); }
-  async delete(k) { this.m.delete(k); }
+  async put(k, v, opts = {}) { this.writes++; this.m.set(k, String(v)); if (opts.metadata) this.meta.set(k, opts.metadata); else this.meta.delete(k); }
+  async delete(k) { this.m.delete(k); this.meta.delete(k); }
   async list({ prefix = "", cursor } = {}) {
     const all = [...this.m.keys()].filter((k) => k.startsWith(prefix)).sort();
     const start = cursor ? Number(cursor) : 0, page = all.slice(start, start + 2); // tiny pages: exercises paging
     const done = start + 2 >= all.length;
-    return { keys: page.map((name) => ({ name })), list_complete: done, cursor: done ? undefined : String(start + 2) };
+    return { keys: page.map((name) => ({ name, ...(this.meta.has(name) && { metadata: this.meta.get(name) }) })), list_complete: done, cursor: done ? undefined : String(start + 2) };
   }
 }
 
@@ -67,12 +67,47 @@ await test("подписка на отсутствующую книгу, вла�
   assert.match(last(100), /Новый запрос.*Книга rare-book[\s\S]*Ждут: 1/);
 });
 
-await test("книга уже в наличии — сразу цена и кнопка, без подписки", async () => {
+await test("книга в наличии — подписка на следующее поступление, цена и кнопка сразу", async () => {
   const e = env();
   await hook(e, msg(555, "/start n_in-book"));
-  assert.match(last(555), /уже в наличии[\s\S]*1\s350 ₽/);
+  assert.match(last(555), /следующем поступлении[\s\S]*есть в наличии, цена 1\s350 ₽/);
   assert.equal(to(555).at(-1).reply_markup.inline_keyboard[0][0].url, "https://site.test/book/in-book/");
-  assert.equal(e.SUBS.m.has("s:in-book:555"), false);
+  assert.ok(e.SUBS.m.has("s:in-book:555"));
+  assert.equal(e.SUBS.meta.get("s:in-book:555").b, 5);
+  assert.match(last(100), /о следующем поступлении/);
+});
+
+await test("следующее поступление: продажи не будят, новая партия — одно сообщение", async () => {
+  const e = env();
+  await hook(e, msg(31, "/start n_in-book"));     // subscribed at 5 copies
+  sent = [];
+  await cron(e);
+  assert.equal(to(31).length, 0, "nothing arrived");
+  stock.books[1].stock = 2;                        // three sold
+  await cron(e);
+  assert.equal(to(31).length, 0, "a sale is not an arrival");
+  assert.equal(e.SUBS.meta.get("s:in-book:31").b, 2, "baseline follows the sales down");
+  await cron(e);                                   // stock did not move: the book is skipped
+  stock.books[1].stock = 4;                        // a new delivery
+  await cron(e);
+  assert.equal(to(31).length, 1);
+  assert.match(last(31), /Новое поступление[\s\S]*Книга in-book/);
+  assert.equal(e.SUBS.m.has("s:in-book:31"), false);
+  sent = [];
+  stock.books[1].stock = 9;
+  await cron(e);
+  assert.equal(to(31).length, 0, "only once");
+});
+
+await test("распродали до нуля, потом пришло — подписчик «в наличии» тоже получает", async () => {
+  const e = env();
+  await hook(e, msg(32, "/start n_in-book"));
+  stock.books[1].stock = 0;
+  await cron(e);
+  sent = [];
+  stock.books[1].stock = 1;
+  await cron(e);
+  assert.equal(to(32).length, 1);
 });
 
 await test("поступление: всем подписчикам ровно одно сообщение с ценой, владельцу отчёт", async () => {
@@ -87,7 +122,7 @@ await test("поступление: всем подписчикам ровно �
     assert.match(last(c), /Книга появилась в наличии[\s\S]*Цена: <b>1\s350 ₽<\/b>[\s\S]*Осталось 2 шт/);
   }
   assert.equal(to(4).length, 0, "other book is still out of stock");
-  assert.match(last(100), /снова в наличии.*получили: 3/);
+  assert.match(last(100), /поступила.*получили: 3/);
   sent = [];
   await worker.scheduled({}, e, ctx);              // next run: no repeats
   await new Promise((r) => setTimeout(r, 0));
