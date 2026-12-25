@@ -1408,49 +1408,92 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 .show .card-price s { color: var(--c-text-3); }
 .show .card-low { margin: 0; color: #ff9b91; }
 
+/* phones: the same layout as on a laptop, only tighter. The rare book takes the wider left column
+   and the whole height; the three others are stacked on the right. */
+.show-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 10px; margin-top: 20px; }
+
 /* the rare book */
 .show-main { display: flex; flex-direction: column; }
-.show-main-link { display: grid; flex: 1; }
+.show-main-link { display: flex; flex-direction: column; flex: 1; }
 .show-main-stage {
-  display: grid; place-items: center; padding: 28px 22% 30px;
+  flex: 1; display: grid; place-items: center; padding: 18px 13% 16px;
   background: radial-gradient(120% 90% at 0% 0%, var(--c-hi) 0%, transparent 62%), linear-gradient(180deg, var(--c-mid) 0%, var(--c-bg) 100%);
 }
 .show-main-stage .cover { width: 100%; }
-.show-main-body { padding: 18px 18px 0; }
-.show-main-title { margin-top: 12px; font-family: var(--display); font-weight: 600; font-size: 26px; line-height: 1.08; text-transform: uppercase; letter-spacing: 0.01em; color: var(--c-text); }
-.show-excerpt { margin-top: 12px; font-size: 14px; line-height: 1.55; color: var(--c-text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.show-cond { margin-top: 10px; font-size: 13px; color: var(--c-text-3); }
-.show-main-buy { display: grid; gap: 12px; padding: 16px 18px 18px; }
-.show-main-buy .card-price { font-size: 24px; }
+.show-main-body { padding: 12px 12px 0; }
+.show-main .show-tag { padding: 4px 7px 3px; font-size: 9.5px; }
+.show-main-title { margin-top: 8px; font-family: var(--display); font-weight: 600; font-size: 19px; line-height: 1.08; text-transform: uppercase; letter-spacing: 0.01em; color: var(--c-text); }
+.show-main .show-author { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.show-excerpt { display: none; margin-top: 12px; font-size: 14px; line-height: 1.55; color: var(--c-text-2); -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.show-cond { display: none; margin-top: 10px; font-size: 13px; color: var(--c-text-3); }
+.show-main-buy { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.show-main-buy .card-price { font-size: 20px; }
+.show-main-buy .show-price { flex-direction: column; gap: 0; }
 
-/* the three beside it */
-.show-side { display: grid; gap: 14px; }
+/* the three beside it: the label sits in the corner like a folder tab, the price under the title */
+.show-side { display: grid; gap: 10px; grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .show-item { display: flex; flex-direction: column; }
-.show-item-link { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; padding: 14px 14px 0; }
+.show-item-link { flex: 1; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 9px; align-items: start; padding: 28px 10px 0; }
+.show-item .show-tag { position: absolute; top: 0; left: 0; border-radius: 0 0 6px 0; padding: 4px 8px 3px; font-size: 9px; letter-spacing: 0.07em; }
 .show-item-cover .cover { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 10px 18px -8px rgba(0, 0, 0, 0.7); }
-.show-item-title { margin-top: 9px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--c-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.show-item-buy { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px; padding: 12px 14px 14px; }
+.show-item-title { font-size: 12.5px; font-weight: 600; line-height: 1.28; hyphens: auto; overflow-wrap: break-word; color: var(--c-text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.show-item .show-author { display: none; }
+.show-price-in { margin-top: 4px; }
+.show-price-in .card-price { font-size: 15px; }
+.show-price-in .card-low { font-size: 11px; }
+.show-item-buy { display: grid; padding: 8px 10px 10px; }
+.show-item-buy .show-price { display: none; }
 .show-item-buy .card-price { font-size: 18px; }
-.show-item-buy .show-price { flex-direction: column; gap: 0; }
+.show-item-buy .btn-card { min-height: 38px; padding: 0 8px; font-size: 13px; gap: 6px; border-radius: 10px; }
+.show-item-buy .btn-card svg { width: 15px; height: 15px; }
+.show-item-buy .card-qty { height: 38px; grid-template-columns: 32px minmax(0, 1fr) 32px; border-radius: 10px; }
+.show-item-buy .card-qty button { height: 32px; border-radius: 8px; }
+/* the narrowest phones: just the cart icon on the small keys */
+@media (max-width: 359px) {
+  .show-grid { gap: 8px; }
+  .show-item-buy .btn-card-text { display: none; }
+  .show-item-link { grid-template-columns: 32px minmax(0, 1fr); gap: 7px; padding: 27px 8px 0; }
+  .show-item-title { font-size: 11.5px; }
+  .show-item-buy { padding: 8px; }
+}
 
 @media (min-width: 700px) {
-  .show-main-link { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); }
-  .show-main-stage { padding: 34px 28px; }
-  .show-main-body { padding: 30px 28px 0 6px; align-self: center; }
-  .show-main-buy { grid-template-columns: auto minmax(0, 240px); align-items: center; justify-content: space-between; padding: 18px 28px 24px; }
+  .show-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-top: 32px; }
+  .show-side { gap: 16px; }
+  .show-main-stage { padding: 34px 24% 30px; }
+  .show-main-body { padding: 20px 22px 0; }
+  .show-main .show-tag { padding: 5px 9px 4px; font-size: 11px; }
+  .show-main-title { margin-top: 12px; font-size: 26px; }
+  .show-main .show-author { font-size: 13px; }
+  .show-excerpt { display: -webkit-box; }
+  .show-cond { display: block; }
+  .show-main-buy { grid-template-columns: auto minmax(0, 240px); align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px 22px; }
+  .show-main-buy .card-price { font-size: 24px; }
+  .show-main-buy .show-price { flex-direction: row; gap: 2px 10px; }
+
+  .show-item-link { grid-template-columns: 84px minmax(0, 1fr); gap: 16px; padding: 16px 16px 0; }
+  .show-item .show-tag { position: static; border-radius: 6px; padding: 5px 9px 4px; font-size: 11px; letter-spacing: 0.08em; }
+  .show-item-title { margin-top: 9px; font-size: 15px; line-height: 1.3; -webkit-line-clamp: 2; }
+  .show-item .show-author { display: block; }
+  .show-price-in { display: none; }
+  .show-item-buy { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px; padding: 12px 16px 16px; }
+  .show-item-buy .show-price { display: flex; flex-direction: column; gap: 0; }
+  .show-item-buy .btn-card { min-height: 44px; padding: 0 12px; font-size: 14px; gap: 7px; border-radius: 12px; }
+  .show-item-buy .btn-card svg { width: 17px; height: 17px; }
+  .show-item-buy .card-qty { height: 44px; grid-template-columns: 40px minmax(0, 1fr) 40px; border-radius: 12px; }
+  .show-item-buy .card-qty button { height: 38px; border-radius: 9px; }
 }
 @media (min-width: 1000px) {
   .show-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; margin-top: 36px; }
-  .show-side { gap: 18px; grid-template-rows: repeat(3, minmax(0, 1fr)); }
-  .show-main-link { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .show-side { gap: 18px; }
   .show-main-stage { padding: 40px 30% 36px; }
-  .show-main-body { padding: 22px 26px 0; align-self: start; }
+  .show-main-body { padding: 22px 26px 0; }
   .show-main-title { font-size: 30px; }
   .show-item-link { grid-template-columns: 92px minmax(0, 1fr); gap: 18px; padding: 18px 18px 0; }
   .show-item-buy { padding: 12px 18px 18px 128px; }
 }
 @media (min-width: 1200px) {
-  .show-main-link { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; }
+  .show-main-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .show-main-stage { padding: 44px 40px; }
   .show-main-body { padding: 36px 32px 0 8px; align-self: center; }
   .show-main-title { font-size: 34px; }

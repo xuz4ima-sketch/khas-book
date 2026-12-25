@@ -4,10 +4,10 @@ import { CardBuyButton } from "./BookActions";
 import { showcase, showcaseLabel, stockState, type Book } from "@/lib/data";
 import { rub } from "@/lib/format";
 
-function Price({ book }: { book: Book }) {
+function Price({ book, className = "" }: { book: Book; className?: string }) {
   const low = stockState(book) === "low";
   return (
-    <div className="show-price">
+    <div className={`show-price ${className}`}>
       <span className="card-price">
         {book.price != null ? <>{rub(book.price)}{book.oldPrice && <s>{rub(book.oldPrice)}</s>}</> : <span className="na">Цена по запросу</span>}
       </span>
@@ -59,6 +59,7 @@ export default function Showcase() {
                     <span className="show-tag">{showcaseLabel[kind]}</span>
                     <h3 className="show-item-title">{book.title}</h3>
                     {book.author && <p className="show-author">{book.author}</p>}
+                    <Price book={book} className="show-price-in" />
                   </div>
                 </CardLink>
                 <div className="show-item-buy">

@@ -66,7 +66,7 @@ export function CardBuyButton({ slug, title, stock }: Props) {
           toast({ msg: `«${title}» в корзине`, href: "/cart/", linkText: "Оформить" });
         }}
       >
-        <CartIcon /> В корзину
+        <CartIcon /><span className="btn-card-text">В корзину</span>
       </button>
     );
   }
