@@ -42,3 +42,7 @@ export const SortIcon = (p: P) => (<svg {...base} {...p}><path d="M7 5v14M4 16l3
 export const CheckIcon = (p: P) => (<svg {...base} {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>);
 export const PrevIcon = (p: P) => (<svg viewBox="0 0 24 24" aria-hidden fill="currentColor" {...p}><path d="M6 5h2v14H6zM19 5v14L9.5 12z" /></svg>);
 export const NextIcon = (p: P) => (<svg viewBox="0 0 24 24" aria-hidden fill="currentColor" {...p}><path d="M16 5h2v14h-2zM5 5v14l9.5-7z" /></svg>);
+export const ArrowLeftIcon = (p: P) => (<svg {...base} {...p}><path d="M19 12H5.5M11 6l-6 6 6 6" /></svg>);
+export const ArrowRightIcon = (p: P) => (<svg {...base} {...p}><path d="M5 12h13.5M13 6l6 6-6 6" /></svg>);
+export const ChevronLeftIcon = (p: P) => (<svg {...base} {...p}><path d="m14.5 6-6 6 6 6" /></svg>);
+export const ChevronRightIcon = (p: P) => (<svg {...base} {...p}><path d="m9.5 6 6 6-6 6" /></svg>);

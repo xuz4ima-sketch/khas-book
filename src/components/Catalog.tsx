@@ -1,15 +1,15 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BookCard, { type CardBook } from "./BookCard";
 import { Sheet } from "./BookActions";
-import { CheckIcon, ChevronDownIcon, CloseIcon, SearchIcon, SortIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon, SortIcon } from "./Icons";
 import { authorsOf } from "@/lib/stock";
 import { plural } from "@/lib/format";
 
 type Genre = { slug: string; title: string };
 type Sort = "default" | "new" | "popular" | "cheap" | "expensive";
 type Cond = "" | "new" | "used";
-type Filters = { genre: string; pub: string[]; author: string[]; stock: boolean; cond: Cond; rare: boolean; sort: Sort };
+type Filters = { genre: string; pub: string[]; author: string[]; stock: boolean; cond: Cond; rare: boolean; sort: Sort; page: number };
 type Facet = "genre" | "pub" | "author" | "stock" | "cond" | "rare";
 
 const SORTS: { v: Sort; label: string }[] = [
@@ -19,7 +19,9 @@ const SORTS: { v: Sort; label: string }[] = [
   { v: "cheap", label: "Сначала дешевле" },
   { v: "expensive", label: "Сначала дороже" },
 ];
-const EMPTY: Filters = { genre: "", pub: [], author: [], stock: false, cond: "", rare: false, sort: "default" };
+const EMPTY: Filters = { genre: "", pub: [], author: [], stock: false, cond: "", rare: false, sort: "default", page: 1 };
+/* books on one page: 6 rows of 2 on a phone, 3 rows of 4 on a laptop */
+const PER_PAGE = 12;
 
 function parse(search: string): Filters {
   const p = new URLSearchParams(search);
@@ -35,6 +37,7 @@ function parse(search: string): Filters {
     cond: cond === "new" || cond === "used" ? cond : "",
     rare: p.get("rare") === "1",
     sort: SORTS.some((s) => s.v === sort) ? sort : "default",
+    page: Math.min(999, Math.max(1, parseInt(p.get("page") ?? "", 10) || 1)),
   };
 }
 
@@ -47,6 +50,7 @@ function serialize(f: Filters) {
   if (f.cond) p.set("cond", f.cond);
   if (f.rare) p.set("rare", "1");
   if (f.sort !== "default") p.set("sort", f.sort);
+  if (f.page > 1) p.set("page", String(f.page));
   const q = p.toString();
   return q ? `?${q}` : "";
 }
@@ -82,6 +86,7 @@ type SheetKind = "pub" | "author" | "state" | "sort" | null;
 export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]; genres: Genre[]; weekSlug?: string }) {
   const [f, setF] = useState<Filters>(EMPTY);
   const [open, setOpen] = useState<SheetKind>(null);
+  const top = useRef<HTMLElement>(null);
 
   // filters live in the URL so a filtered catalog can be shared and survives "back"
   useEffect(() => {
@@ -93,13 +98,24 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
 
   const update = (patch: Partial<Filters>) => {
     setF((prev) => {
-      const next = { ...prev, ...patch };
+      // any change of filters starts again from the first page
+      const next = { ...prev, page: 1, ...patch };
       window.history.replaceState(null, "", `${window.location.pathname}${serialize(next)}`);
       return next;
     });
   };
 
   const shown = useMemo(() => sortBooks(books.filter((b) => matches(b, f)), f.sort), [books, f]);
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  const page = Math.min(f.page, pages);
+  const onPage = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const goPage = (n: number) => {
+    update({ page: n });
+    const el = top.current;
+    const head = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--row-h"), 10) || 64;
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - head - 12, behavior: "smooth" });
+  };
 
   const count = (skip: Facet, test: (b: CardBook) => boolean) => books.filter((b) => matches(b, f, skip) && test(b)).length;
 
@@ -122,7 +138,7 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   return (
-    <section className="catalog" aria-label="Каталог книг">
+    <section className="catalog" aria-label="Каталог книг" ref={top}>
       <div className="wrap">
         <nav className="chips" aria-label="Разделы">
           <button className="chip" aria-pressed={!f.genre} onClick={() => update({ genre: "" })}>
@@ -159,9 +175,12 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
         </div>
 
         {shown.length > 0 ? (
-          <div className="cat-grid">
-            {shown.map((b) => (<BookCard key={b.slug} book={b} week={b.slug === weekSlug} />))}
-          </div>
+          <>
+            <div className="cat-grid" key={page}>
+              {onPage.map((b) => (<BookCard key={b.slug} book={b} week={b.slug === weekSlug} />))}
+            </div>
+            {pages > 1 && <Pager page={page} pages={pages} onPick={goPage} />}
+          </>
         ) : (
           <div className="cat-empty">
             <p>По этим условиям книг нет.</p>
@@ -211,6 +230,24 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
         </Sheet>
       )}
     </section>
+  );
+}
+
+/** 1 2 3 … with arrows; long runs fold into "…" around the current page */
+function Pager({ page, pages, onPick }: { page: number; pages: number; onPick: (n: number) => void }) {
+  const nums: (number | "…")[] = [];
+  for (let n = 1; n <= pages; n++) {
+    if (n === 1 || n === pages || Math.abs(n - page) <= 1) nums.push(n);
+    else if (nums[nums.length - 1] !== "…") nums.push("…");
+  }
+  return (
+    <nav className="pager" aria-label="Страницы каталога">
+      <button className="pager-arrow" onClick={() => onPick(page - 1)} disabled={page === 1} aria-label="Предыдущая страница"><ChevronLeftIcon /></button>
+      {nums.map((n, i) => n === "…"
+        ? <span key={`gap${i}`} className="pager-gap" aria-hidden>…</span>
+        : <button key={n} className="pager-n" aria-current={n === page ? "page" : undefined} onClick={() => onPick(n)} aria-label={`Страница ${n}`}>{n}</button>)}
+      <button className="pager-arrow" onClick={() => onPick(page + 1)} disabled={page === pages} aria-label="Следующая страница"><ChevronRightIcon /></button>
+    </nav>
   );
 }
 

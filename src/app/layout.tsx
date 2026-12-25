@@ -40,7 +40,7 @@ const docs: SearchDoc[] = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={`${oswald.variable} ${montserrat.variable} ${unbounded.variable}`} suppressHydrationWarning>
+    <html lang="ru" data-scroll-behavior="smooth" className={`${oswald.variable} ${montserrat.variable} ${unbounded.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
       </head>

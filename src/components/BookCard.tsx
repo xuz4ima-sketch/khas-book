@@ -1,4 +1,4 @@
-import Link from "next/link";
+import CardLink from "./CardLink";
 import Cover from "./Cover";
 import { CardBuyButton } from "./BookActions";
 import type { Book } from "@/lib/data";
@@ -26,7 +26,7 @@ export default function BookCard({ book, week = false }: { book: CardBook; week?
 
   return (
     <article className="card card-book">
-      <Link href={`/book/${book.slug}/`} className="card-link">
+      <CardLink href={`/book/${book.slug}/`} className="card-link">
         <div className="card-stage">
           <Cover slug={book.slug} title={book.title} out={state === "out"} />
           {badges.length > 0 && (
@@ -39,7 +39,7 @@ export default function BookCard({ book, week = false }: { book: CardBook; week?
           <h3 className="card-title">{book.title}</h3>
           {book.author && <div className="card-author">{book.author}</div>}
         </div>
-      </Link>
+      </CardLink>
       <div className="card-buy">
         <div className="card-price">
           {state === "out" ? (

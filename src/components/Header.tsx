@@ -7,6 +7,7 @@ import SearchOverlay from "./SearchOverlay";
 import { CartIcon, CloseIcon, DotsGridIcon, HeartIcon, SearchIcon, TelegramIcon, WhatsAppIcon } from "./Icons";
 import { cart, favorites } from "@/lib/store";
 import { haptic } from "@/lib/haptic";
+import { noteRoute } from "@/lib/nav";
 import { waLink } from "@/lib/links";
 import type { SearchDoc } from "@/lib/search";
 import settings from "@content/settings.json"; // the JSON alone: lib/data would pull the whole catalog into the client bundle
@@ -47,7 +48,7 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
   const prevCount = useRef<number | null>(null);
 
-  useEffect(() => setMenu(false), [pathname]);
+  useEffect(() => { setMenu(false); noteRoute(); }, [pathname]);
 
   // the cart drove off to the right on the way here: bring it back in from the left
   useEffect(() => {
@@ -115,9 +116,7 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
           </nav>
 
           <div className="header-right">
-            <button className="header-search" onClick={() => setSearchOpen(true)} aria-label="Поиск по названию или автору">
-              <SearchIcon /><span>Поиск</span>
-            </button>
+            <button className="icon-btn sq header-search" onClick={() => setSearchOpen(true)} aria-label="Поиск по названию или автору"><SearchIcon /></button>
             <a href={settings.telegramChannel} target="_blank" rel="noopener" className="icon-btn sq header-tg" aria-label="Telegram-канал"><TelegramIcon /></a>
             <Link href="/favorites/" className="icon-btn sq" aria-label={`Избранное${favCount ? `: ${favCount}` : ""}`}>
               <HeartIcon />{favCount > 0 && <span className="count">{favCount}</span>}

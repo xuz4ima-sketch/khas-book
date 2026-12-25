@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import BackButton from "./BackButton";
+import { ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 import { asset } from "@/lib/asset";
 import { readProgress } from "@/lib/progress";
 import { goal } from "@/lib/metrika";
@@ -126,9 +128,12 @@ export default function PdfReader({ slug, title, author, file, pages: declared }
   return (
     <div className="reader">
       <div className="wrap reader-head">
-        <nav className="crumbs" aria-label="Навигация">
-          <Link href="/library/">Библиотека</Link><span aria-hidden>/</span><span aria-current="page">{title}</span>
-        </nav>
+        <div className="page-top">
+          <BackButton fallback="/library/?type=pdf" />
+          <nav className="crumbs" aria-label="Навигация">
+            <Link href="/library/">Библиотека</Link><span aria-hidden>/</span><span aria-current="page">{title}</span>
+          </nav>
+        </div>
         <h1 className="reader-title">{title}</h1>
         <p className="reader-author">{author}</p>
       </div>
@@ -165,9 +170,9 @@ export default function PdfReader({ slug, title, author, file, pages: declared }
       </div>
 
       <div className="wrap reader-nav">
-        <button className="btn btn-ghost" onClick={() => go(page - 1)} disabled={!doc || page <= 1}>← Назад</button>
+        <button className="btn btn-ghost" onClick={() => go(page - 1)} disabled={!doc || page <= 1}><ChevronLeftIcon /> Предыдущая</button>
         <span className="reader-pos" aria-live="polite">Страница {page} из {total || "…"}</span>
-        <button className="btn btn-primary" onClick={() => go(page + 1)} disabled={!doc || page >= (doc?.numPages ?? 0)}>Дальше →</button>
+        <button className="btn btn-primary" onClick={() => go(page + 1)} disabled={!doc || page >= (doc?.numPages ?? 0)}>Следующая <ChevronRightIcon /></button>
       </div>
     </div>
   );

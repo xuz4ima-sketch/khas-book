@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BookGallery from "@/components/BookGallery";
+import BackButton from "@/components/BackButton";
 import Shelf from "@/components/Shelf";
 import { AddToCartButton, BuyBar, FavButton, NotifyButton } from "@/components/BookActions";
 import { ListenIcon, ReadIcon } from "@/components/Icons";
@@ -82,12 +83,15 @@ export default async function BookPage({ params }: Params) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="wrap">
+        <div className="page-top">
+          <BackButton fallback={genre ? `/catalog/?genre=${genre.slug}` : "/catalog/"} />
         <nav className="crumbs" aria-label="Навигация">
           <Link href="/catalog/">Каталог</Link>
           <span aria-hidden>/</span>
           {genre && (<><Link href={`/catalog/?genre=${genre.slug}`}>{genre.title}</Link><span aria-hidden>/</span></>)}
           <span aria-current="page">{book.title}</span>
         </nav>
+        </div>
 
         <article className="book">
           <BookGallery slug={book.slug} title={book.title} photos={book.photos} out={state === "out"} />

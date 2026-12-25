@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import TCover from "./TCover";
-import { Back15Icon, ChevronDownIcon, Fwd15Icon, NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon } from "./Icons";
+import BackButton from "./BackButton";
+import { Back15Icon, Fwd15Icon, NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon } from "./Icons";
 import type { LibraryItem } from "@/lib/data";
 import { duration, totalDuration } from "@/lib/format";
 import { listenProgress } from "@/lib/progress";
@@ -64,10 +64,11 @@ export default function AudioPlayer({ item }: { item: LibraryItem }) {
 
   return (
     <div className="np-page">
+      <div className="wrap np-back"><BackButton fallback="/library/?type=audio" /></div>
       <div className="wrap np-layout">
         <section className="np" aria-label={`Плеер: ${item.title}`}>
           <div className="np-top">
-            <Link href="/library/?type=audio" className="np-icon" aria-label="Назад в библиотеку"><ChevronDownIcon /></Link>
+            <span aria-hidden />
             <span className="np-label">Сейчас играет</span>
             <a href="#chapters" className="np-icon" aria-label="Список глав"><QueueIcon /></a>
           </div>
