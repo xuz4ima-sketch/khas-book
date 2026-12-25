@@ -1,0 +1,9 @@
+{
+  "bookOfWeek": "obnovi-svoyu-molitvu",
+  "bookOfWeekNote": "Книга о том, как вернуть молитве сердце. Подойдёт и тем, кто молится давно, и тем, кто только начал.",
+  "shelves": [
+    { "title": "Новинки", "tag": "new", "href": "/catalog/?sort=new" },
+    { "title": "Хиты", "tag": "hit", "href": "/catalog/?sort=popular" },
+    { "title": "Советует магазин", "tag": "recommended", "href": "/catalog/" }
+  ]
+}

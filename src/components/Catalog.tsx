@@ -1,0 +1,270 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import BookCard, { type CardBook } from "./BookCard";
+import { Sheet } from "./BookActions";
+import { CheckIcon, ChevronDownIcon, CloseIcon, SearchIcon, SortIcon } from "./Icons";
+import { authorsOf } from "@/lib/stock";
+import { plural } from "@/lib/format";
+
+type Genre = { slug: string; title: string };
+type Sort = "default" | "new" | "popular" | "cheap" | "expensive";
+type Cond = "" | "new" | "used";
+type Filters = { genre: string; pub: string[]; author: string[]; stock: boolean; cond: Cond; rare: boolean; sort: Sort };
+type Facet = "genre" | "pub" | "author" | "stock" | "cond" | "rare";
+
+const SORTS: { v: Sort; label: string }[] = [
+  { v: "default", label: "Сначала в наличии" },
+  { v: "new", label: "Сначала новинки" },
+  { v: "popular", label: "Популярные" },
+  { v: "cheap", label: "Сначала дешевле" },
+  { v: "expensive", label: "Сначала дороже" },
+];
+const EMPTY: Filters = { genre: "", pub: [], author: [], stock: false, cond: "", rare: false, sort: "default" };
+
+function parse(search: string): Filters {
+  const p = new URLSearchParams(search);
+  // a hand-made URL can be huge: cap the number and length of values
+  const list = (k: string) => p.getAll(k).slice(0, 20).flatMap((v) => v.slice(0, 120).split(/\s*,\s*/)).filter(Boolean).slice(0, 20);
+  const sort = p.get("sort") as Sort;
+  const cond = p.get("cond") as Cond;
+  return {
+    genre: (p.get("genre") ?? "").slice(0, 40),
+    pub: p.getAll("pub").slice(0, 20).map((v) => v.slice(0, 120)).filter(Boolean),
+    author: list("author"),
+    stock: p.get("stock") === "1",
+    cond: cond === "new" || cond === "used" ? cond : "",
+    rare: p.get("rare") === "1",
+    sort: SORTS.some((s) => s.v === sort) ? sort : "default",
+  };
+}
+
+function serialize(f: Filters) {
+  const p = new URLSearchParams();
+  if (f.genre) p.set("genre", f.genre);
+  f.pub.forEach((v) => p.append("pub", v));
+  f.author.forEach((v) => p.append("author", v));
+  if (f.stock) p.set("stock", "1");
+  if (f.cond) p.set("cond", f.cond);
+  if (f.rare) p.set("rare", "1");
+  if (f.sort !== "default") p.set("sort", f.sort);
+  const q = p.toString();
+  return q ? `?${q}` : "";
+}
+
+function matches(b: CardBook, f: Filters, skip?: Facet) {
+  if (skip !== "genre" && f.genre && b.genre !== f.genre) return false;
+  if (skip !== "pub" && f.pub.length && !f.pub.includes(b.publisher)) return false;
+  if (skip !== "author" && f.author.length && !authorsOf(b.author).some((a) => f.author.includes(a))) return false;
+  if (skip !== "stock" && f.stock && b.stock <= 0) return false;
+  if (skip !== "cond" && f.cond && b.condition !== f.cond) return false;
+  if (skip !== "rare" && f.rare && !b.rare) return false;
+  return true;
+}
+
+function sortBooks(list: CardBook[], sort: Sort) {
+  const inStock = (b: CardBook) => (b.stock > 0 ? 0 : 1);
+  const tag = (b: CardBook, t: string) => (b.tags.includes(t) ? 0 : 1);
+  const price = (b: CardBook, dir: 1 | -1) => (b.price == null ? Infinity : b.price * dir);
+  const by: Record<Sort, (a: CardBook, b: CardBook) => number> = {
+    default: (a, b) => inStock(a) - inStock(b),
+    new: (a, b) => tag(a, "new") - tag(b, "new") || (b.year ?? 0) - (a.year ?? 0) || inStock(a) - inStock(b),
+    popular: (a, b) => tag(a, "hit") - tag(b, "hit") || tag(a, "recommended") - tag(b, "recommended") || inStock(a) - inStock(b),
+    cheap: (a, b) => inStock(a) - inStock(b) || price(a, 1) - price(b, 1),
+    expensive: (a, b) => inStock(a) - inStock(b) || price(a, -1) - price(b, -1),
+  };
+  return [...list].sort(by[sort]);
+}
+
+const countText = (n: number) => `${n} ${plural(n, "книга", "книги", "книг")}`;
+
+type SheetKind = "pub" | "author" | "state" | "sort" | null;
+
+export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]; genres: Genre[]; weekSlug?: string }) {
+  const [f, setF] = useState<Filters>(EMPTY);
+  const [open, setOpen] = useState<SheetKind>(null);
+
+  // filters live in the URL so a filtered catalog can be shared and survives "back"
+  useEffect(() => {
+    const read = () => setF(parse(window.location.search));
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+
+  const update = (patch: Partial<Filters>) => {
+    setF((prev) => {
+      const next = { ...prev, ...patch };
+      window.history.replaceState(null, "", `${window.location.pathname}${serialize(next)}`);
+      return next;
+    });
+  };
+
+  const shown = useMemo(() => sortBooks(books.filter((b) => matches(b, f)), f.sort), [books, f]);
+
+  const count = (skip: Facet, test: (b: CardBook) => boolean) => books.filter((b) => matches(b, f, skip) && test(b)).length;
+
+  const genreChips = genres
+    .map((g) => ({ ...g, n: count("genre", (b) => b.genre === g.slug) }))
+    .filter((g) => g.n > 0 || g.slug === f.genre);
+
+  const publishers = useMemo(
+    () => [...new Set(books.map((b) => b.publisher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")),
+    [books],
+  );
+  const authors = useMemo(
+    () => [...new Set(books.flatMap((b) => authorsOf(b.author)))].sort((a, b) => a.localeCompare(b, "ru")),
+    [books],
+  );
+
+  const stateActive = Number(f.stock) + Number(!!f.cond) + Number(f.rare);
+  const anyFilter = !!f.genre || f.pub.length > 0 || f.author.length > 0 || stateActive > 0;
+  const pillText = (base: string, sel: string[]) => (sel.length === 1 ? sel[0] : sel.length > 1 ? `${base} · ${sel.length}` : base);
+  const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+
+  return (
+    <section className="catalog" aria-label="Каталог книг">
+      <div className="wrap">
+        <nav className="chips" aria-label="Разделы">
+          <button className="chip" aria-pressed={!f.genre} onClick={() => update({ genre: "" })}>
+            Все книги
+          </button>
+          {genreChips.map((g) => (
+            <button key={g.slug} className="chip" aria-pressed={f.genre === g.slug} onClick={() => update({ genre: f.genre === g.slug ? "" : g.slug })}>
+              {g.title}<span className="chip-n">{g.n}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="toolbar">
+          <div className="filters" role="group" aria-label="Фильтры">
+            <button className="pill" data-on={f.pub.length > 0} onClick={() => setOpen("pub")}>
+              <span className="pill-text">{pillText("Издательство", f.pub)}</span><ChevronDownIcon />
+            </button>
+            <button className="pill" data-on={f.author.length > 0} onClick={() => setOpen("author")}>
+              <span className="pill-text">{pillText("Автор", f.author)}</span><ChevronDownIcon />
+            </button>
+            <button className="pill" data-on={stateActive > 0} onClick={() => setOpen("state")}>
+              <span className="pill-text">{stateActive ? `Наличие · ${stateActive}` : "Наличие"}</span><ChevronDownIcon />
+            </button>
+          </div>
+          <div className="toolbar-row">
+            <p className="found" aria-live="polite">
+              {countText(shown.length)}
+              {anyFilter && <button className="reset" onClick={() => update({ ...EMPTY, sort: f.sort })}>Сбросить</button>}
+            </p>
+            <button className="sort-btn" onClick={() => setOpen("sort")}>
+              <SortIcon /> {SORTS.find((s) => s.v === f.sort)!.label}
+            </button>
+          </div>
+        </div>
+
+        {shown.length > 0 ? (
+          <div className="cat-grid">
+            {shown.map((b) => (<BookCard key={b.slug} book={b} week={b.slug === weekSlug} />))}
+          </div>
+        ) : (
+          <div className="cat-empty">
+            <p>По этим условиям книг нет.</p>
+            <button className="btn btn-outline" onClick={() => update({ ...EMPTY, sort: f.sort })}>Сбросить фильтры</button>
+          </div>
+        )}
+      </div>
+
+      {open === "pub" && (
+        <OptionsSheet
+          title="Издательство" total={shown.length} onClose={() => setOpen(null)}
+          onReset={f.pub.length ? () => update({ pub: [] }) : undefined}
+          options={publishers.map((v) => ({ v, n: count("pub", (b) => b.publisher === v), on: f.pub.includes(v) }))}
+          onPick={(v) => update({ pub: toggle(f.pub, v) })}
+        />
+      )}
+      {open === "author" && (
+        <OptionsSheet
+          title="Автор" total={shown.length} onClose={() => setOpen(null)} searchable
+          onReset={f.author.length ? () => update({ author: [] }) : undefined}
+          options={authors.map((v) => ({ v, n: count("author", (b) => authorsOf(b.author).includes(v)), on: f.author.includes(v) }))}
+          onPick={(v) => update({ author: toggle(f.author, v) })}
+        />
+      )}
+      {open === "state" && (
+        <Sheet onClose={() => setOpen(null)} label="Наличие и состояние" className="sheet-list">
+          <SheetHead title="Наличие" onReset={stateActive ? () => update({ stock: false, cond: "", rare: false }) : undefined} />
+          <div className="opt-scroll">
+            <Option on={f.stock} n={count("stock", (b) => b.stock > 0)} onClick={() => update({ stock: !f.stock })}>Только в наличии</Option>
+            <Option on={f.rare} n={count("rare", (b) => b.rare)} onClick={() => update({ rare: !f.rare })}>Редкие издания</Option>
+            <h3 className="opt-group">Экземпляр</h3>
+            <Option radio on={f.cond === ""} onClick={() => update({ cond: "" })}>Любой</Option>
+            <Option radio on={f.cond === "new"} n={count("cond", (b) => b.condition === "new")} onClick={() => update({ cond: "new" })}>Новые</Option>
+            <Option radio on={f.cond === "used"} n={count("cond", (b) => b.condition === "used")} onClick={() => update({ cond: "used" })}>Б/у</Option>
+          </div>
+          <SheetFoot total={shown.length} onClose={() => setOpen(null)} />
+        </Sheet>
+      )}
+      {open === "sort" && (
+        <Sheet onClose={() => setOpen(null)} label="Сортировка" className="sheet-list">
+          <SheetHead title="Сортировка" />
+          <div className="opt-scroll">
+            {SORTS.map((s) => (
+              <Option key={s.v} radio on={f.sort === s.v} onClick={() => { update({ sort: s.v }); setOpen(null); }}>{s.label}</Option>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+function SheetHead({ title, onReset }: { title: string; onReset?: () => void }) {
+  return (
+    <div className="opt-head">
+      <h2>{title}</h2>
+      {onReset && <button className="reset" onClick={onReset}>Сбросить</button>}
+    </div>
+  );
+}
+
+function SheetFoot({ total, onClose }: { total: number; onClose: () => void }) {
+  return (
+    <div className="opt-foot">
+      <button className="btn btn-primary btn-wide" onClick={onClose} disabled={total === 0}>
+        {total ? `Показать ${countText(total)}` : "Книг нет"}
+      </button>
+    </div>
+  );
+}
+
+function Option({ on, n, radio = false, onClick, children }: { on: boolean; n?: number; radio?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button className="opt" role={radio ? "radio" : "checkbox"} aria-checked={on} onClick={onClick} disabled={!on && n === 0}>
+      <span className={radio ? "opt-box opt-radio" : "opt-box"}>{!radio || on ? <CheckIcon /> : null}</span>
+      <span className="opt-label">{children}</span>
+      {n != null && <span className="opt-n">{n}</span>}
+    </button>
+  );
+}
+
+function OptionsSheet({ title, options, onPick, onClose, onReset, total, searchable = false }: {
+  title: string; options: { v: string; n: number; on: boolean }[]; onPick: (v: string) => void;
+  onClose: () => void; onReset?: () => void; total: number; searchable?: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const list = needle ? options.filter((o) => o.v.toLowerCase().includes(needle)) : options;
+  return (
+    <Sheet onClose={onClose} label={title} className="sheet-list">
+      <SheetHead title={title} onReset={onReset} />
+      {searchable && options.length > 8 && (
+        <label className="opt-search">
+          <SearchIcon />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти автора" aria-label="Найти автора" />
+          {q && <button onClick={() => setQ("")} aria-label="Очистить"><CloseIcon /></button>}
+        </label>
+      )}
+      <div className="opt-scroll">
+        {list.map((o) => (<Option key={o.v} on={o.on} n={o.n} onClick={() => onPick(o.v)}>{o.v}</Option>))}
+        {list.length === 0 && <p className="opt-none">Никого не нашли</p>}
+      </div>
+      <SheetFoot total={total} onClose={onClose} />
+    </Sheet>
+  );
+}

@@ -1,0 +1,10 @@
+[
+  { "slug": "akida", "title": "Акыда и таухид" },
+  { "slug": "hadis", "title": "Хадисы" },
+  { "slug": "tafsir", "title": "Тафсир и Коран" },
+  { "slug": "fikh", "title": "Фикх и молитва" },
+  { "slug": "nrav", "title": "Нрав и духовность" },
+  { "slug": "sira", "title": "Сира и история" },
+  { "slug": "publitsistika", "title": "Публицистика" },
+  { "slug": "arabic", "title": "Арабский язык" }
+]

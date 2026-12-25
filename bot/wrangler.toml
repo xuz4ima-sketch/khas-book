@@ -1,0 +1,19 @@
+# Cloudflare Worker for the KHAS BOOK notification bot. Setup: see bot/README.md
+name = "khasbook-bot"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# check stock.json every 10 minutes
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+SITE_URL = "https://khasbook.ru"
+
+# id comes from: npx wrangler kv namespace create SUBS
+[[kv_namespaces]]
+binding = "SUBS"
+id = "PASTE_KV_NAMESPACE_ID_HERE"
+
+[observability]
+enabled = true

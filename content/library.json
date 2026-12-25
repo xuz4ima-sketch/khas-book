@@ -1,0 +1,28 @@
+[
+  {"slug": "sorok-hadisov", "type": "pdf", "title": "Сорок хадисов ан-Навави", "author": "Яхья ан-Навави", "genre": "hadis", "pages": 14, "file": "library/sorok-hadisov.pdf", "tone": "blue"},
+  {"slug": "kitab-at-tawhid", "type": "pdf", "title": "Китаб ат-Таухид", "author": "Мухаммад ибн Абдуль-Ваххаб", "genre": "akida", "pages": 16, "file": "library/kitab-at-tawhid.pdf", "tone": "ink"},
+  {"slug": "tri-osnovy", "type": "pdf", "title": "Три основы", "author": "Мухаммад ибн Абдуль-Ваххаб", "genre": "akida", "pages": 10, "file": "library/tri-osnovy.pdf", "tone": "paper"},
+  {"slug": "chetyre-pravila", "type": "pdf", "title": "Четыре правила", "author": "Мухаммад ибн Абдуль-Ваххаб", "genre": "akida", "pages": 8, "file": "library/chetyre-pravila.pdf", "tone": "blue"},
+  {"slug": "hisn-al-muslim", "type": "pdf", "title": "Крепость мусульманина", "author": "Са‘ид аль-Кахтани", "genre": "nrav", "pages": 18, "file": "library/hisn-al-muslim.pdf", "tone": "gold"},
+  {"slug": "adab-talib", "type": "pdf", "title": "Этикет ищущего знания", "author": "Бакр Абу Зейд", "genre": "nrav", "pages": 12, "file": "library/adab-talib.pdf", "tone": "ink"},
+  {"slug": "sorok-hadisov-audio", "type": "audio", "title": "Сорок хадисов ан-Навави", "author": "Яхья ан-Навави", "genre": "hadis", "reader": "Чтец: демо-запись", "tone": "blue", "chapters": [
+    {"title": "Вступление", "file": "library/audio/sorok-hadisov-01.mp3", "duration": 44},
+    {"title": "Хадисы 1–10", "file": "library/audio/sorok-hadisov-02.mp3", "duration": 44},
+    {"title": "Хадисы 11–20", "file": "library/audio/sorok-hadisov-03.mp3", "duration": 45},
+    {"title": "Хадисы 21–42", "file": "library/audio/sorok-hadisov-04.mp3", "duration": 45}
+  ]},
+  {"slug": "tri-osnovy-audio", "type": "audio", "title": "Три основы", "author": "Мухаммад ибн Абдуль-Ваххаб", "genre": "akida", "reader": "Чтец: демо-запись", "tone": "paper", "chapters": [
+    {"title": "Первая основа", "file": "library/audio/tri-osnovy-01.mp3", "duration": 43},
+    {"title": "Вторая основа", "file": "library/audio/tri-osnovy-02.mp3", "duration": 43},
+    {"title": "Третья основа", "file": "library/audio/tri-osnovy-03.mp3", "duration": 43}
+  ]},
+  {"slug": "sira-kratko-audio", "type": "audio", "title": "Жизнеописание Пророка ﷺ кратко", "author": "Сборник", "genre": "sira", "reader": "Чтец: демо-запись", "tone": "ink", "chapters": [
+    {"title": "Мекканский период", "file": "library/audio/sira-01.mp3", "duration": 45},
+    {"title": "Хиджра", "file": "library/audio/sira-02.mp3", "duration": 44},
+    {"title": "Мединский период", "file": "library/audio/sira-03.mp3", "duration": 45}
+  ]},
+  {"slug": "dua-i-zikry-audio", "type": "audio", "title": "Утренние и вечерние поминания", "author": "Са‘ид аль-Кахтани", "genre": "nrav", "reader": "Чтец: демо-запись", "tone": "gold", "chapters": [
+    {"title": "Утренние поминания", "file": "library/audio/zikry-01.mp3", "duration": 45},
+    {"title": "Вечерние поминания", "file": "library/audio/zikry-02.mp3", "duration": 45}
+  ]}
+]
