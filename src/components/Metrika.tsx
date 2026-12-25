@@ -1,6 +1,7 @@
-/** Yandex.Metrika: rendered only when settings.metrikaId is set. The inline snippet is static, so the CSP hash covers it. */
+/** Yandex.Metrika: rendered only when settings.metrikaId is set; starts 1.5 s after the page has loaded, so it never competes with the page itself. The inline snippet is static, so the CSP hash covers it. */
 export default function Metrika({ id }: { id: string }) {
   if (!/^\d{5,12}$/.test(id)) return null;
-  const code = `(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");window.__ymId=${id};ym(${id},"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:false});`;
+  // the ym() queue and the init call are set up at once (goals reached early are kept), only tag.js waits
+  const code = `window.ym=window.ym||function(){(ym.a=ym.a||[]).push(arguments)};ym.l=1*new Date();window.__ymId=${id};ym(${id},"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:false});addEventListener("load",function(){setTimeout(function(){var k=document.createElement("script");k.async=1;k.src="https://mc.yandex.ru/metrika/tag.js";document.head.appendChild(k)},1500)});`;
   return <script dangerouslySetInnerHTML={{ __html: code }} />;
 }

@@ -91,7 +91,7 @@ export default function SearchOverlay({ docs, onClose }: { docs: SearchDoc[]; on
                         onClick={onClose}
                       >
                         {d.cover ? (
-                          <div className="cover"><img src={asset(d.cover)} alt="" width={600} height={850} loading="lazy" /></div>
+                          <div className="cover"><img src={asset(d.cover)} alt="" width={600} height={850} loading="lazy" decoding="async" /></div>
                         ) : (
                           <div className={`tcover tone-${d.tone}`}><span /></div>
                         )}

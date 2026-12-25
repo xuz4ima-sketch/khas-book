@@ -1225,19 +1225,24 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 .pager-gap { min-width: 20px; text-align: center; color: var(--ink-3); }
 @media (min-width: 900px) { .pager { margin-top: 44px; gap: 8px; } }
 
-/* a card opens into the book page: the new page, already drawn, grows out of one point in the
-   centre of the screen; the catalog stays in place under it, just dimmed. The header and the
-   mini player do not move. (src/lib/nav.ts) */
-.vt-card .header { view-transition-name: site-header; }
-.vt-card .mini { view-transition-name: mini-player; }
+/* page changes (src/components/PageTransition.tsx). The old page leaves quickly, fading up; the new one
+   rises in a beat later. A book card is different: its page grows out of the centre of the screen
+   while the catalog stays where it was underneath, just dimmed. The header and the mini player never move. */
+.header { view-transition-name: site-header; }
+.mini { view-transition-name: mini-player; }
+::view-transition { pointer-events: none; }
 ::view-transition-group(site-header), ::view-transition-group(mini-player) { animation: none; z-index: 2; }
 ::view-transition-old(site-header), ::view-transition-old(mini-player) { display: none; }
 ::view-transition-new(site-header), ::view-transition-new(mini-player) { animation: none; }
-.vt-card::view-transition-old(root) { animation: vt-stay 0.56s var(--ease) both; }
-.vt-card::view-transition-new(root) {
-  animation: vt-open 0.56s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  transform-origin: 50% 50%;
-}
+.vt-mark { position: fixed; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
+::view-transition-group(.vt-mark) { animation: none; }
+::view-transition-old(.vt-mark), ::view-transition-new(.vt-mark) { display: none; }
+::view-transition-old(root) { animation: vt-page-out 0.16s cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vt-page-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) 0.06s both; }
+@keyframes vt-page-out { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes vt-page-in { from { opacity: 0; transform: translateY(16px); } }
+:active-view-transition-type(card)::view-transition-old(root) { animation: vt-stay 0.52s var(--ease) both; }
+:active-view-transition-type(card)::view-transition-new(root) { animation: vt-open 0.52s cubic-bezier(0.2, 0.9, 0.25, 1) both; transform-origin: 50% 50%; }
 @keyframes vt-stay { to { filter: brightness(0.7); } }
 @keyframes vt-open {
   from { transform: scale(0.05); opacity: 0; clip-path: inset(0 round 180px); }

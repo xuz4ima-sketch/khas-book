@@ -1,4 +1,4 @@
-import { coverSrc } from "@/lib/asset";
+import { coverSet, coverSm } from "@/lib/asset";
 
 export default function Cover({ slug, title, out = false, priority = false, sizes = "(min-width: 900px) 180px, 42vw" }: {
   slug: string; title: string; out?: boolean; priority?: boolean; sizes?: string;
@@ -6,7 +6,8 @@ export default function Cover({ slug, title, out = false, priority = false, size
   return (
     <div className={out ? "cover cover-out" : "cover"}>
       <img
-        src={coverSrc(slug)}
+        src={coverSm(slug)}
+        srcSet={coverSet(slug)}
         alt={`Обложка книги «${title}»`}
         width={600}
         height={850}

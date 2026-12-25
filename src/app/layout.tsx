@@ -7,14 +7,17 @@ import Toaster from "@/components/Toaster";
 import RevealObserver from "@/components/RevealObserver";
 import Metrika from "@/components/Metrika";
 import MiniPlayer from "@/components/MiniPlayer";
+import PageTransition from "@/components/PageTransition";
+import ServiceWorker from "@/components/ServiceWorker";
 import { books, library, settings } from "@/lib/data";
 import type { SearchDoc } from "@/lib/search";
 import { rub } from "@/lib/format";
 
 // same pair as Bader Market: Oswald for headings, Montserrat for text and prices
-const oswald = Oswald({ subsets: ["latin", "cyrillic"], weight: ["500", "600", "700"], variable: "--font-oswald", display: "swap" });
+// preload only the subsets the first screen draws with; the rest still load on demand through unicode-range
+const oswald = Oswald({ subsets: ["cyrillic"], weight: ["500", "600", "700"], variable: "--font-oswald", display: "swap" });
 // extended display face: the KHAS BOOK wordmark and the full-screen menu lines (as on the Arcan Decor site)
-const unbounded = Unbounded({ subsets: ["latin", "cyrillic"], weight: ["600", "800"], variable: "--font-wide", display: "swap" });
+const unbounded = Unbounded({ subsets: ["latin"], weight: ["600", "800"], variable: "--font-wide", display: "swap" });
 const montserrat = Montserrat({ subsets: ["latin", "cyrillic"], weight: ["400", "500", "600", "700"], variable: "--font-montserrat", display: "swap" });
 
 export const metadata: Metadata = {
@@ -29,7 +32,7 @@ export const viewport: Viewport = { themeColor: "#203d4d", width: "device-width"
 const docs: SearchDoc[] = [
   ...books.map((b) => ({
     kind: "book" as const, slug: b.slug, title: b.title, author: b.author, href: `/book/${b.slug}/`,
-    cover: `covers/${b.slug}.webp`, meta: b.stock > 0 && b.price != null ? rub(b.price) : "нет в наличии",
+    cover: `covers/sm/${b.slug}.webp`, meta: b.stock > 0 && b.price != null ? rub(b.price) : "нет в наличии",
   })),
   ...library.map((l) => ({
     kind: l.type, slug: l.slug, title: l.title, author: l.author, tone: l.tone,
@@ -40,18 +43,24 @@ const docs: SearchDoc[] = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" data-scroll-behavior="smooth" className={`${oswald.variable} ${montserrat.variable} ${unbounded.variable}`} suppressHydrationWarning>
+    <html
+      lang="ru" data-scroll-behavior="smooth"
+      // set inline on purpose: React leaves the root snapshot (the visible screen) animating only when <html>
+      // already carries a view-transition-name of its own; otherwise it skips it and page changes are a hard cut
+      style={{ viewTransitionName: "root" }}
+      className={`${oswald.variable} ${montserrat.variable} ${unbounded.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
       </head>
       <body>
         <a href="#main" className="sr-only">Перейти к содержанию</a>
         <Header docs={docs} />
-        <main id="main">{children}</main>
+        <main id="main"><PageTransition>{children}</PageTransition></main>
         <Footer />
         <MiniPlayer />
         <Toaster />
         <RevealObserver />
+        <ServiceWorker />
         <Metrika id={settings.metrikaId} />
       </body>
     </html>
