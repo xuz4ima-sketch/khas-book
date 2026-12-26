@@ -688,14 +688,14 @@ main:has(> .route-view > .lib:last-child) + .footer { border-top: 1px solid rgba
   color: var(--on-dark);
   padding: 48px var(--gutter) 96px;
 }
-/* brush calligraphy (user's generated image, cut out onto transparency so it sits on the block's own blue);
-   phone only for now, tucked into the top-right corner, smaller than the screen */
+/* brush calligraphy (user's generated images, cut out onto transparency so they sit on the block's own blue);
+   phone: tucked into the top-right corner, smaller than the screen; laptop: the 16:9 version, right edge */
 .hero::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: var(--callig) right top / 74% auto no-repeat;
   opacity: 0.85;
 }
-@media (min-width: 900px) { .hero::before { display: none; } }
+@media (min-width: 900px) { .hero::before { background: var(--callig-wide) right center / cover no-repeat; } }
 .hero-main { position: relative; display: flex; flex-direction: column; align-items: center; }
 .hero-name { position: relative; display: flex; flex-direction: column; }
 .hero-eyebrow, .hero-sub {
