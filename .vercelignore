@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+.playwright-mcp
+.impeccable
+public/pdfjs
+.env
+.env.*
+.dev.vars

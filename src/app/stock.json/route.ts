@@ -12,7 +12,7 @@ export function GET() {
   const tg = (slug: string) => (existsSync(join(process.cwd(), "public", "covers", "tg", `${slug}.jpg`)) ? `covers/tg/${slug}.jpg` : "");
   return Response.json({
     site: settings.siteUrl,
-    build: process.env.GITHUB_SHA || "dev",
+    build: process.env.GITHUB_SHA || process.env.VERCEL_GIT_COMMIT_SHA || "dev",
     whatsapp: settings.whatsapp,
     deliveries: settings.deliveries,
     genres: genres.map((g) => ({ slug: g.slug, title: g.title })),
