@@ -10,11 +10,12 @@ import { haptic } from "@/lib/haptic";
 
 type Props = { slug: string; title: string; price: number | null; stock: number };
 
-export function FavButton({ slug, title }: { slug: string; title: string }) {
+/** The heart: next to «В корзину» on the book page, and small in the corner of every catalog card. */
+export function FavButton({ slug, title, className = "fav-btn" }: { slug: string; title: string; className?: string }) {
   const on = favorites.use().includes(slug);
   return (
     <button
-      className="fav-btn"
+      className={className}
       aria-pressed={on}
       aria-label={on ? "Убрать из избранного" : "Добавить в избранное"}
       onClick={() => {

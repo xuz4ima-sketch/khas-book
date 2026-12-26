@@ -48,6 +48,8 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
   const menuBtn = useRef<HTMLButtonElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const prevCount = useRef<number | null>(null);
+  const settled = useRef(false);
+  const [dropFrom, setDropFrom] = useState(Infinity);
 
   useEffect(() => { setMenu(false); noteRoute(); }, [pathname]);
 
@@ -60,10 +62,16 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
     });
   }, [pathname]);
 
-  // a book went into the cart: the cart icon gives a little jolt
+  // the saved cart arrives right after hydration: that is not "a book went in", so no jolt then
+  useEffect(() => { const t = window.setTimeout(() => (settled.current = true), 600); return () => window.clearTimeout(t); }, []);
+
+  // a book went into the cart: it falls into the basket and the cart gives a little jolt
   useEffect(() => {
-    if (prevCount.current !== null && cartCount > prevCount.current) setCartFx("bump");
+    const prev = prevCount.current;
     prevCount.current = cartCount;
+    if (prev === null || !settled.current) return;
+    if (cartCount > prev) { setCartFx("bump"); setDropFrom(prev); }
+    else setDropFrom(Infinity);
   }, [cartCount]);
 
   useEffect(() => {
@@ -87,9 +95,10 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
   const goCart = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || pathname.startsWith("/cart/") || reduced()) return;
     e.preventDefault();
-    haptic(12);
+    // a burnout: the wheels spin on the spot in a cloud of smoke, then the cart shoots off — fast delivery
+    haptic(28);
     setCartFx("drive");
-    window.setTimeout(() => router.push("/cart/"), 340);
+    window.setTimeout(() => router.push("/cart/"), 600);
   };
 
   const closeMenu = () => { setMenu(false); menuBtn.current?.focus(); };
@@ -123,10 +132,12 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
               <HeartIcon />{favCount > 0 && <span className="count">{favCount}</span>}
             </Link>
             <Link
-              href="/cart/" onClick={goCart} onAnimationEnd={() => setCartFx((fx) => (fx === "drive" ? fx : ""))}
+              href="/cart/" onClick={goCart}
+              onAnimationEnd={(e) => { if (e.animationName === "cart-bump" || e.animationName === "cart-arrive") setCartFx(""); }}
               className={`icon-btn sq cart-btn${cartFx ? ` is-${cartFx}` : ""}`} aria-label={`Корзина${cartCount ? `: ${cartCount}` : ""}`}
             >
-              <span className="cart-ico"><CartIcon /></span>
+              <span className="cart-smoke" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
+              <span className="cart-ico"><CartIcon books={Math.min(cartCount, 5)} dropFrom={dropFrom} /></span>
               {cartCount > 0 && <span className="count">{cartCount}</span>}
             </Link>
           </div>

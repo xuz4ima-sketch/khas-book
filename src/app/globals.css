@@ -195,16 +195,51 @@ button, .btn, .chip, .pill { touch-action: manipulation; }
 /* cart key: the cart rolls off to the right when you go to the cart, and rolls back in on arrival */
 .cart-btn { overflow: visible; }
 .cart-btn .cart-ico { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
-.cart-btn svg { width: 23px; height: 23px; }
-.cart-btn.is-drive .cart-ico svg { animation: cart-drive 0.34s cubic-bezier(0.45, 0, 0.7, 0.5) forwards; }
-.cart-btn.is-drive .cart-wheels circle, .cart-btn.is-arrive .cart-wheels circle { animation: wheel-spin 0.14s linear infinite; transform-box: fill-box; transform-origin: center; }
+.cart-btn svg { width: 26px; height: 26px; overflow: visible; transform-origin: 40% 82%; }
+
+/* the basket fills with the books you put in: light spines in three tones, a dark band on each */
+.cart-book rect { fill: #fff; }
+.cart-book.bk-2 rect { fill: #86bcd4; }
+.cart-book.bk-3 rect { fill: #c3dbe6; }
+.cart-book rect.bk-band { fill: var(--graphite-1); opacity: 0.75; }
+.cart-book.drop { animation: book-drop 0.55s cubic-bezier(0.3, 0.7, 0.4, 1.25) calc(var(--k) * 90ms + 40ms) both; }
+@keyframes book-drop { from { transform: translateY(-11px); opacity: 0; } 35% { opacity: 1; } }
+
+/* going to the cart = a burnout: nose up, wheels spinning on the spot in a cloud of smoke, then it shoots off */
+.cart-btn.is-drive .cart-ico svg { animation: cart-drive 0.62s linear forwards; }
+.cart-btn.is-drive .cart-wheels circle { animation: wheel-spin 0.07s linear infinite; transform-box: fill-box; transform-origin: center; }
+.cart-btn.is-arrive .cart-wheels circle { animation: wheel-spin 0.14s linear infinite; transform-box: fill-box; transform-origin: center; }
+.cart-smoke { position: absolute; inset: 0; pointer-events: none; }
+.cart-smoke i {
+  position: absolute; left: var(--x); top: 25px; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 240, 244, 0.85), rgba(232, 240, 244, 0) 70%);
+  opacity: 0;
+}
+.cart-btn.is-drive .cart-smoke i { animation: cart-smoke 0.62s ease-out var(--d) forwards; }
+.cart-smoke i:nth-child(1) { --x: 15px; --d: 0ms;   --dx: -13px; --dy: -5px; --s: 2.2; }
+.cart-smoke i:nth-child(2) { --x: 21px; --d: 50ms;  --dx: -17px; --dy: -2px; --s: 2.6; }
+.cart-smoke i:nth-child(3) { --x: 14px; --d: 110ms; --dx: -21px; --dy: -8px; --s: 2.4; }
+.cart-smoke i:nth-child(4) { --x: 20px; --d: 170ms; --dx: -15px; --dy: 1px;  --s: 2.9; }
+.cart-smoke i:nth-child(5) { --x: 16px; --d: 230ms; --dx: -24px; --dy: -4px; --s: 2.5; }
+.cart-smoke i:nth-child(6) { --x: 24px; --d: 300ms; --dx: -30px; --dy: -1px; --s: 3.2; }
+@keyframes cart-smoke {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.35); }
+  18% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
+}
 .cart-btn.is-arrive .cart-ico svg { animation: cart-arrive 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.15); }
 .cart-btn.is-bump .cart-ico svg { animation: cart-bump 0.5s var(--press); }
 .cart-btn.is-bump .count { animation: count-pop 0.45s var(--press); }
 @keyframes cart-drive {
   0% { transform: none; }
-  18% { transform: translateX(-3px) rotate(-6deg); }
-  100% { transform: translateX(46px) rotate(2deg); opacity: 0.3; }
+  7% { transform: translateX(-1.5px) rotate(-8deg); }
+  14% { transform: translateX(-0.5px) rotate(-6deg); }
+  21% { transform: translateX(-1.5px) rotate(-8deg); }
+  28% { transform: translateX(-0.5px) rotate(-6deg); }
+  35% { transform: translateX(-1.5px) rotate(-8deg); }
+  42% { transform: translateX(-0.5px) rotate(-6deg); }
+  50% { transform: translateX(-2.5px) rotate(-9deg); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
+  100% { transform: translateX(48px) rotate(-1deg); opacity: 0.25; }
 }
 @keyframes cart-arrive { from { transform: translateX(-40px); opacity: 0; } 70% { transform: translateX(2px); opacity: 1; } }
 @keyframes cart-bump { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) rotate(-8deg); } 60% { transform: translateY(1px) rotate(4deg); } }
@@ -896,6 +931,28 @@ main:has(> .route-view > .lib:last-child) + .footer { border-top: 1px solid rgba
 .card-book .badge:first-child { border-bottom-right-radius: 6px; }
 .card-book .badge + .badge { background: var(--c-mid); color: var(--c-text); border-bottom-right-radius: 6px; }
 .card-book .badge-accent { background: var(--accent-soft); color: #fff; }
+
+/* the heart in the top-right corner of the panel: into favourites without opening the book.
+   Quiet glass on the blue (a secondary key), red and filled once the book is in favourites */
+/* a second tab that does not fit beside the heart wraps to a hidden second line instead of being cut mid-word */
+.card-book .card-badges { right: 37px; flex-wrap: wrap; align-content: flex-start; height: 23px; }
+.card-book .badge:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 900px) { .card-book .card-badges { right: 44px; } }
+.card-fav {
+  position: absolute; top: 3px; right: 4px; z-index: 2;
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--c-text); background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 0.2s, transform 0.18s var(--press);
+}
+.card-fav::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* a 44px target for the thumb */
+@media (hover: hover) { .card-fav:hover { background: rgba(255, 255, 255, 0.16); } }
+.card-fav:active { transform: scale(0.88); transition-duration: 0.06s; }
+.card-fav svg { width: 18px; height: 18px; stroke-width: 1.8; transition: fill 0.2s, stroke 0.2s; }
+.card-fav[aria-pressed="true"] { background: rgba(255, 255, 255, 0.94); }
+.card-fav[aria-pressed="true"] svg { fill: #c8324a; stroke: #c8324a; animation: heart-pop 0.45s var(--press); }
+@media (max-width: 899px) { .card-fav { top: 2px; width: 30px; height: 30px; } .card-fav::before { inset: -7px; } }
+@media (min-width: 900px) { .card-fav { top: 4px; right: 6px; } }
 
 .card-book .card-body { padding: 12px 14px 0; }
 .card-book .card-title { color: var(--c-text); }

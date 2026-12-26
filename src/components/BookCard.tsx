@@ -1,6 +1,6 @@
 import CardLink from "./CardLink";
 import Cover from "./Cover";
-import { CardBuyButton } from "./BookActions";
+import { CardBuyButton, FavButton } from "./BookActions";
 import type { Book } from "@/lib/data";
 import { stockState } from "@/lib/stock";
 import { rub } from "@/lib/format";
@@ -40,6 +40,8 @@ export default function BookCard({ book, week = false }: { book: CardBook; week?
           {book.author && <div className="card-author">{book.author}</div>}
         </div>
       </CardLink>
+      {/* outside the link: a tap on the heart must not open the book */}
+      <FavButton slug={book.slug} title={book.title} className="card-fav" />
       <div className="card-buy">
         <div className="card-price">
           {state === "out" ? (
