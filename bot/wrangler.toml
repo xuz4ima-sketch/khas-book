@@ -8,7 +8,7 @@ compatibility_date = "2026-12-01"
 crons = ["* * * * *"]
 
 [vars]
-SITE_URL = "https://khasbook.ru"
+SITE_URL = "https://xuz4ima-sketch.github.io/khas-book"
 GITHUB_REPO = "xuz4ima-sketch/khas-book"
 CHANNEL_ID = "@khaasbook1"
 # for local runs: ALLOWED_ORIGINS = "http://localhost:3000"
@@ -16,13 +16,13 @@ CHANNEL_ID = "@khaasbook1"
 # id comes from: npx wrangler kv namespace create SUBS
 [[kv_namespaces]]
 binding = "SUBS"
-id = "PASTE_KV_NAMESPACE_ID_HERE"
+id = "93c4cdd6f9774ee091b41b401917d6b7"
 
 # id comes from: npx wrangler d1 create khasbook
 [[d1_databases]]
 binding = "DB"
 database_name = "khasbook"
-database_id = "PASTE_D1_DATABASE_ID_HERE"
+database_id = "78ddf405-e5ed-44ad-8ced-f597f2724cf5"
 migrations_dir = "migrations"
 
 [observability]

@@ -5,3 +5,8 @@ out
 next-env.d.ts
 .playwright-mcp
 public/pdfjs
+
+# secrets
+.env
+.env.*
+.dev.vars

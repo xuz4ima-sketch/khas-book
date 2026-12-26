@@ -3,12 +3,12 @@
   "tagline": "Книжный магазин и библиотека",
   "whatsapp": "79224865670",
   "telegramChannel": "https://t.me/khaasbook1",
-  "telegramBot": "khasbook_bot",
+  "telegramBot": "khasbook_admin_bot",
   "email": "",
   "siteUrl": "https://khasbook.ru",
   "operator": "",
   "metrikaId": "",
-  "botApi": "",
+  "botApi": "https://khasbook-bot.nini-dela-worker.workers.dev",
   "turnstileSiteKey": "",
   "deliveries": [
     {
