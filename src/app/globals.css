@@ -667,9 +667,11 @@ main:has(> .route-view > .lib:last-child) + .footer { border-top: 1px solid rgba
   font-size: 10px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
   color: var(--on-dark-2); line-height: 1.4;
 }
-.hero-eyebrow { align-self: flex-start; margin-left: 12%; }
-.hero-sub { align-self: flex-end; margin-right: 6%; }
-.hero-title { margin: 14px 0 12px; line-height: 0; }
+.hero-eyebrow { align-self: flex-start; margin-left: 3%; }
+.hero-sub { align-self: flex-end; margin-right: 1%; }
+/* the logo has air above its letters (the arrow tip) and under BOOK (the brush runs only to the left):
+   negative margins, in % of the logo's width, bring both lines in close to the letters */
+.hero-title { margin: -5.5% 0 -6%; line-height: 0; }
 /* the user's brush logo, cut out onto transparency (white on the block's own blue) */
 .hero-logo {
   display: block; width: min(100vw - 2 * var(--gutter), 920px); height: auto;
@@ -740,7 +742,6 @@ main:has(> .route-view > .lib:last-child) + .footer { border-top: 1px solid rgba
 @media (min-width: 900px) {
   .hero { padding-bottom: 72px; }
   .hero-logo { width: clamp(560px, 62vw, 1000px); }
-  .hero-title { margin: 22px 0 18px; }
   .hero-eyebrow, .hero-sub { font-size: 12px; letter-spacing: 0.2em; }
   .hero-social { bottom: 40px; }
   .hero-scroll { bottom: 40px; font-size: 10.5px; }
