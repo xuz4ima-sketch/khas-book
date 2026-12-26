@@ -31,7 +31,10 @@ export default function HomePage() {
         <div className="hero-main">
           <div className="hero-name">
             <p className="hero-eyebrow">Книжный магазин</p>
-            <h1 className="hero-title words" id="hero-title" aria-label="KHAS BOOK"><Words text="KHAS BOOK" start={150} /></h1>
+            <h1 className="hero-title" id="hero-title">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
+              <img className="hero-logo" src={asset("hero-logo.webp")} alt="KHAS BOOK" width={1135} height={346} fetchPriority="high" decoding="async" />
+            </h1>
             <p className="hero-sub">Исламская литература</p>
           </div>
         </div>
