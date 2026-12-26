@@ -7,6 +7,9 @@
  * each other.
  */
 import { UserError, base64ToUtf8, formatJson } from "./util.js";
+import { stockEvent } from "./subs.js";
+
+const BOOKS = "content/books.json";
 
 const REPO_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 const PATH_RE = /^[\w./-]{1,200}$/;
@@ -56,7 +59,12 @@ export async function commit(env, message, build, tries = 4) {
     try {
       const ref = await must(gh(env, `/git/ref/heads/${branch(env)}`), "ref");
       const head = ref.object.sha;
-      const built = await build((path) => readJson(env, path, head));
+      const was = new Map(); // what the build read, before it changed anything: books.json for stockEvent
+      const built = await build(async (path) => {
+        const d = await readJson(env, path, head);
+        if (!was.has(path)) was.set(path, JSON.stringify(d));
+        return d;
+      });
       if (!built) return { ok: true, skipped: true };
       const { files, result } = built;
       for (const f of files) if (!PATH_RE.test(f.path) || f.path.includes("..")) throw new Error(`bad path ${f.path}`);
@@ -81,7 +89,11 @@ export async function commit(env, message, build, tries = 4) {
       const newTree = await must(gh(env, "/git/trees", { method: "POST", body: JSON.stringify({ base_tree: headCommit.tree.sha, tree }) }), "tree");
       const c = await must(gh(env, "/git/commits", { method: "POST", body: JSON.stringify({ message, tree: newTree.sha, parents: [head] }) }), "new commit");
       const upd = await gh(env, `/git/refs/heads/${branch(env)}`, { method: "PATCH", body: JSON.stringify({ sha: c.sha, force: false }) });
-      if (upd.ok) { await trackDeploy(env, c.sha, message); return { ok: true, sha: c.sha, result }; }
+      if (upd.ok) {
+        await trackDeploy(env, c.sha, message);
+        await booksChanged(env, files, was, head);
+        return { ok: true, sha: c.sha, result };
+      }
       if (upd.status === 422 || upd.status === 409) continue; // main moved: build again on the new head
       throw new Error(`GitHub update ref: HTTP ${upd.status}`);
     } catch (e) {
@@ -90,6 +102,16 @@ export async function commit(env, message, build, tries = 4) {
     }
   }
   return { ok: false, error: "GitHub: не удалось сохранить, попробуйте ещё раз" };
+}
+
+/** A commit wrote books.json: tell the subscriptions the exact stock before and after it (see subs.js). */
+async function booksChanged(env, files, was, head) {
+  const f = files.find((x) => x.path === BOOKS && x.json !== undefined);
+  if (!f) return;
+  try {
+    const before = was.has(BOOKS) ? JSON.parse(was.get(BOOKS)) : await readJson(env, BOOKS, head);
+    await stockEvent(env, before, f.json);
+  } catch (e) { console.error("stock event", e?.stack || e); }
 }
 
 /**

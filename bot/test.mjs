@@ -1,7 +1,7 @@
 // Offline tests for the bot Worker: fake Telegram, fake KV, real SQLite in place of D1, fake GitHub, fake site.
 // Run: npm run test:bot
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker, { cron as runCron } from "./src/index.js";
 import { parseCaption } from "./src/owner.js";
@@ -23,7 +23,8 @@ class FakeKV {
 }
 
 /** The D1 API over node:sqlite, close enough for the queries the Worker makes. */
-const SCHEMA = readFileSync(new URL("./migrations/0001_init.sql", import.meta.url), "utf8");
+const MIGRATIONS = new URL("./migrations/", import.meta.url);
+const SCHEMA = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(new URL(f, MIGRATIONS), "utf8")).join("\n");
 class FakeD1 {
   constructor() { this.db = new DatabaseSync(":memory:"); this.db.exec(SCHEMA); this.queries = 0; }
   prepare(sql) { return new FakeStmt(this, sql, []); }
@@ -171,6 +172,8 @@ const to = (chat) => sent.filter((s) => (s.method === "sendMessage" || s.method 
 const last = (chat) => { const m = to(chat).at(-1); return m?.text ?? m?.caption ?? ""; };
 const edits = (chat) => sent.filter((s) => s.method === "editMessageText" && String(s.chat_id) === String(chat));
 const keys = (m) => (m?.reply_markup?.inline_keyboard ?? []).flat();
+const sub = (e, slug, chat) => e.DB.rows("SELECT * FROM subs WHERE slug = ? AND chat = ?", slug, String(chat))[0];
+const subsOf = (e, chat) => e.DB.rows("SELECT slug FROM subs WHERE chat = ?", String(chat)).map((r) => r.slug);
 
 const ORIGIN = "https://site.test";
 const api = (e, path, { method = "GET", body, origin = ORIGIN, session, headers = {} } = {}) =>
@@ -207,7 +210,7 @@ await test("подписка на отсутствующую книгу, вла�
   const e = env();
   assert.equal((await hook(e, msg(555, "/start n_rare-book"))).status, 200);
   assert.match(last(555), /Готово! Сообщим/);
-  assert.ok(e.SUBS.m.has("s:rare-book:555") && e.SUBS.m.has("u:555:rare-book"));
+  assert.ok(sub(e, "rare-book", 555));
   assert.match(last(100), /Новый запрос.*Книга rare-book[\s\S]*Ждут: 1/);
 });
 
@@ -216,7 +219,7 @@ await test("книга в наличии — подписка на следую�
   await hook(e, msg(555, "/start n_in-book"));
   assert.match(last(555), /следующем поступлении[\s\S]*есть в наличии, цена 1\s350 ₽/);
   assert.equal(to(555).at(-1).reply_markup.inline_keyboard[0][0].url, "https://site.test/book/in-book/");
-  assert.equal(e.SUBS.meta.get("s:in-book:555").b, 5);
+  assert.equal(sub(e, "in-book", 555).base, 5);
 });
 
 await test("следующее поступление: продажи не будят, новая партия — одно сообщение", async () => {
@@ -228,12 +231,12 @@ await test("следующее поступление: продажи не бу�
   stock.books[1].stock = 2;
   await cron(e);
   assert.equal(to(31).length, 0, "a sale is not an arrival");
-  assert.equal(e.SUBS.meta.get("s:in-book:31").b, 2, "baseline follows the sales down");
+  assert.equal(sub(e, "in-book", 31).base, 2, "baseline follows the sales down");
   stock.books[1].stock = 4;
   await cron(e);
   assert.equal(to(31).length, 1);
   assert.match(last(31), /Новое поступление[\s\S]*Книга in-book/);
-  assert.equal(e.SUBS.m.has("s:in-book:31"), false);
+  assert.equal(sub(e, "in-book", 31), undefined);
   sent = [];
   stock.books[1].stock = 9;
   await cron(e);
@@ -256,7 +259,7 @@ await test("поступление: всем подписчикам ровно �
   sent = [];
   await cron(e);
   assert.equal(to(1).length, 0);
-  assert.deepEqual(JSON.parse(e.SUBS.m.get("waiting")), ["other"]);
+  assert.deepEqual(e.DB.rows("SELECT slug FROM subs").map((r) => r.slug), ["other"]);
 });
 
 await test("заблокировавший бота пользователь удаляется целиком", async () => {
@@ -266,7 +269,7 @@ await test("заблокировавший бота пользователь у�
   blocked.add("7");
   stock.books[0].stock = 1;
   await (await worker.fetch(new Request(`https://bot.test/check?key=${e.WEBHOOK_SECRET}`), e, ctx)).json();
-  assert.equal([...e.SUBS.m.keys()].filter((k) => k.includes(":7")).length, 0);
+  assert.deepEqual(subsOf(e, 7), []);
 });
 
 await test("Telegram просит подождать (429) — сообщение остаётся в очереди и уходит позже", async () => {
@@ -304,9 +307,95 @@ await test("/list и отписка кнопкой, /stop", async () => {
   await hook(e, msg(9, "/list"));
   assert.equal(to(9).at(-1).reply_markup.inline_keyboard.length, 2);
   await hook(e, tap(9, "x:other", 5));
-  assert.equal(e.SUBS.m.has("s:other:9"), false);
+  assert.deepEqual(subsOf(e, 9), ["rare-book"]);
   await hook(e, msg(9, "/stop"));
-  assert.equal([...e.SUBS.m.keys()].filter((k) => k.startsWith("u:9:")).length, 0);
+  assert.deepEqual(subsOf(e, 9), []);
+});
+
+const stockOps = async (e, s, slug, ...deltas) => {
+  for (const delta of deltas) {
+    const r = await (await api(e, "/api/admin/books", { method: "POST", session: s, body: { ops: [{ op: "stock", slug, delta }] } })).json();
+    assert.ok(r.ok, JSON.stringify(r));
+  }
+};
+
+await test("поступление из админки ловится сразу: 5 → 0 → 1, а сайт пересобрался один раз и 0 не показал", async () => {
+  const e = ghEnv();
+  await cron(e);                                     // snapshot
+  await hook(e, msg(41, "/start n_in-book"));        // in stock: waits for the next arrival, baseline 5
+  const s = await login(e);
+  await stockOps(e, s, "in-book", -5, +1);           // sold out, then one copy came
+  assert.equal(gh.json("content/books.json").find((b) => b.slug === "in-book").stock, 1);
+  stock.books[1].stock = 1;                          // the site went 5 → 1 in one build
+  sent = [];
+  await cron(e);
+  assert.equal(to(41).length, 1, "the arrival is not mistaken for a sale");
+  assert.match(last(41), /появилась в наличии[\s\S]*Книга in-book[\s\S]*Осталось 1 шт/);
+  assert.equal(keys(to(41)[0])[0].url, "https://site.test/book/in-book/");
+  assert.equal(sub(e, "in-book", 41), undefined);
+});
+
+await test("сообщение ждёт, пока сайт покажет книгу, и уходит в ту же минуту", async () => {
+  const e = ghEnv();
+  await cron(e);
+  await hook(e, msg(42, "/start n_rare-book"));
+  const s = await login(e);
+  await stockOps(e, s, "rare-book", +1);
+  sent = [];
+  await cron(e);                                     // the site is not rebuilt yet: the page says «нет в наличии»
+  assert.equal(to(42).length, 0);
+  assert.equal(sub(e, "rare-book", 42).armed, 1);
+  stock.books[0].stock = 1;                          // rebuilt
+  await cron(e);
+  assert.equal(to(42).length, 1);
+  await cron(e);
+  assert.equal(to(42).length, 1, "only once");
+});
+
+await test("сайт отстаёт от админки: продажа до пересборки не будит подписчика", async () => {
+  const e = ghEnv();
+  await cron(e);
+  await hook(e, msg(43, "/start n_in-book"));
+  const s = await login(e);
+  await stockOps(e, s, "in-book", -5);
+  sent = [];
+  await cron(e);                                     // the site still shows 5
+  stock.books[1].stock = 0;
+  await cron(e);
+  assert.equal(to(43).length, 0);
+  assert.equal(sub(e, "in-book", 43).base, 0);
+  await stockOps(e, s, "in-book", +2);
+  stock.books[1].stock = 2;
+  await cron(e);
+  assert.equal(to(43).length, 1, "the next copies do");
+});
+
+await test("правки остатков из бота владельца тоже будят подписчиков", async () => {
+  const e = ghEnv();
+  await cron(e);
+  await hook(e, msg(45, "/start n_rare-book"));
+  await hook(e, tap(100, "b:+:rare-book"));
+  await hook(e, tap(100, "b:w:rare-book"));          // «Сохранить сейчас»
+  assert.equal(gh.json("content/books.json").find((b) => b.slug === "rare-book").stock, 1);
+  assert.equal(sub(e, "rare-book", 45).armed, 1);
+});
+
+await test("подписки первой версии из KV переносятся в базу и работают", async () => {
+  const e = env();
+  await e.SUBS.put("s:rare-book:44", "1", { metadata: { t: 1, b: 0 } });
+  await e.SUBS.put("u:44:rare-book", "1", { metadata: { t: 1, b: 0 } });
+  await e.SUBS.put("s:in-book:46", "1", { metadata: { t: 1, b: 5 } });
+  await e.SUBS.put("waiting", JSON.stringify(["rare-book", "in-book"]));
+  await e.SUBS.put("seen", JSON.stringify({ "rare-book": 0 }));
+  await cron(e);
+  assert.ok(sub(e, "rare-book", 44));
+  assert.equal(sub(e, "in-book", 46).base, 5);
+  assert.deepEqual([...e.SUBS.m.keys()].filter((k) => /^(s|u):|^waiting$|^seen$/.test(k)), []);
+  stock.books[0].stock = 1;
+  sent = [];
+  await cron(e);
+  assert.equal(to(44).length, 1);
+  assert.equal(to(46).length, 0);
 });
 
 await test("владелец: /stats и /demo", async () => {
@@ -721,6 +810,118 @@ await test("«Сайт обновлён» приходит, когда сайт 
   assert.match(last(100), /Сайт обновлён[\s\S]*Админка: остатки/);
 });
 
+/* ═════════════ «Ищу книгу» ═════════════ */
+console.log("\nИщу книгу");
+
+await test("/want: запрос сохранён, владелец знает; книга появилась на сайте → сообщение с обложкой и ссылкой", async () => {
+  const e = env();
+  await cron(e);
+  await hook(e, msg(51, "/want Тафсир Ибн Касира"));
+  assert.match(last(51), /Ищем для вас[\s\S]*Тафсир Ибн Касира/);
+  assert.match(last(100), /ищет книгу[\s\S]*Тафсир Ибн Касира/);
+  stock.books.push(book("tafsir-ibn-kasira", 1, { title: "Тафсир Ибн Касира. Том 1", author: "Ибн Касир", tgPhoto: "covers/tg/tafsir-ibn-kasira.jpg" }));
+  stock.books.push(book("tafsir-saadi", 2, { title: "Тафсир ас-Саади", author: "ас-Саади" }));
+  sent = [];
+  await cron(e);
+  const m = to(51);
+  assert.equal(m.length, 1, "only the matching book");
+  assert.equal(m[0].method, "sendPhoto");
+  assert.equal(m[0].photo, "https://site.test/covers/tg/tafsir-ibn-kasira.jpg");
+  assert.match(m[0].caption, /Появилась книга, которую вы искали[\s\S]*Тафсир Ибн Касира\. Том 1[\s\S]*Осталось 1 шт/);
+  assert.equal(keys(m[0])[0].url, "https://site.test/book/tafsir-ibn-kasira/");
+  assert.ok(to(100).some((x) => /искали покупатели[\s\S]*1 человек/.test(x.text ?? "")));
+  await cron(e);
+  assert.equal(to(51).length, 1, "once");
+  stock.books.at(-2).stock = 0; await cron(e);       // sold out …
+  stock.books.at(-2).stock = 1; await cron(e);       // … another copy: news again
+  assert.equal(to(51).length, 2);
+});
+
+await test("просто текст боту → «Сообщить, когда появится» → запрос без лишних слов", async () => {
+  const e = env();
+  await cron(e);
+  await hook(e, msg(52, "Здравствуйте! Есть ли у вас книга Сахих аль-Бухари?"));
+  const offer = to(52).at(-1);
+  const add = keys(offer).find((k) => k.callback_data === "w:add");
+  assert.ok(add, "offer key");
+  await hook(e, tap(52, "w:add", 9));
+  assert.deepEqual(e.DB.rows("SELECT query FROM wants WHERE chat = '52'").map((r) => r.query), ["Сахих аль-Бухари"]);
+  await hook(e, msg(52, "Ассаляму алейкум"));
+  assert.match(last(52), /Я сообщаю о поступлении/, "a greeting is not a request");
+  stock.books.push(book("muhtasar", 3, { title: "Мухтасар Сахих аль-Бухари", author: "аз-Зубайди" }));
+  sent = [];
+  await cron(e);
+  assert.equal(to(52).length, 1);
+});
+
+await test("/want без текста ждёт ответ; /list показывает запрос, ✕ убирает; «Больше не искать» под книгой", async () => {
+  const e = env();
+  await cron(e);
+  await hook(e, msg(56, "/want"));
+  assert.match(last(56), /Напишите одним сообщением/);
+  await hook(e, msg(56, "Рияд ас-Салихин"));
+  await hook(e, msg(56, "/want Китаб ат-Таухид"));
+  await hook(e, msg(56, "/list"));
+  const rows = keys(to(56).at(-1)).filter((k) => /^w:x:/.test(k.callback_data));
+  assert.equal(rows.length, 2);
+  await hook(e, tap(56, rows[1].callback_data, 4));
+  assert.deepEqual(e.DB.rows("SELECT query FROM wants WHERE chat = '56'").map((r) => r.query), ["Рияд ас-Салихин"]);
+  stock.books.push(book("riyad", 1, { title: "Рияд ас-Салихин", author: "ан-Навави" }));
+  sent = [];
+  await cron(e);
+  const stop = keys(to(56)[0]).find((k) => /^w:s:/.test(k.callback_data));
+  await hook(e, tap(56, stop.callback_data, 5));
+  assert.equal(e.DB.rows("SELECT * FROM wants WHERE chat = '56'").length, 0);
+  await hook(e, tap(57, stop.callback_data, 5));       // someone else's key does nothing
+});
+
+await test("с сайта: запрос → одноразовая ссылка в бота; чужой сайт, мусор и флуд — отказ", async () => {
+  const e = env();
+  await cron(e);
+  const r = await api(e, "/api/want", { method: "POST", body: { query: "Аль-Адаб аль-Муфрад" } });
+  assert.equal(r.status, 200);
+  const { token } = await r.json();
+  assert.match(token, /^[\w-]{12,40}$/);
+  await hook(e, msg(53, `/start w_${token}`));
+  assert.match(last(53), /Ищем для вас[\s\S]*Аль-Адаб аль-Муфрад/);
+  await hook(e, msg(54, `/start w_${token}`));         // the link works once
+  assert.match(last(54), /Напишите одним сообщением/);
+  assert.equal(e.DB.rows("SELECT * FROM wants WHERE chat = '54'").length, 0);
+  assert.equal((await api(e, "/api/want", { method: "POST", body: { query: "Аль-Адаб" }, origin: "https://evil.test" })).status, 403);
+  assert.equal((await api(e, "/api/want", { method: "POST", body: { query: "а" } })).status, 400);
+  assert.equal((await api(e, "/api/want", { method: "GET" })).status, 405);
+  let last429 = 0;
+  for (let i = 0; i < 10; i++) last429 = (await api(e, "/api/want", { method: "POST", body: { query: `Тафсир номер${i}` } })).status;
+  assert.equal(last429, 429, "10 an hour from one address");
+  stock.books.push(book("adab", 1, { title: "Аль-Адаб аль-Муфрад", author: "аль-Бухари" }));
+  sent = [];
+  await cron(e);
+  assert.equal(to(53).length, 1, "the linked request works");
+});
+
+await test("ждёт и подпиской, и запросом — одно сообщение; /stop убирает и запросы", async () => {
+  const e = env();
+  await cron(e);
+  await hook(e, msg(58, "/start n_rare-book"));
+  await hook(e, msg(58, "/want Книга rare-book"));
+  stock.books[0].stock = 1;
+  sent = [];
+  await cron(e);
+  assert.equal(to(58).length, 1);
+  await hook(e, msg(58, "/want Ещё одна"));
+  await hook(e, msg(58, "/stop"));
+  assert.equal(e.DB.rows("SELECT * FROM wants WHERE chat = '58'").length, 0);
+});
+
+await test("лимит 20 запросов, HTML в запросе экранируется", async () => {
+  const e = env();
+  for (let i = 0; i < 22; i++) await hook(e, msg(59, `/want Название номер${i}`));
+  assert.equal(e.DB.rows("SELECT * FROM wants WHERE chat = '59'").length, 20);
+  assert.match(last(59), /максимум/);
+  await hook(e, msg(60, `/want <b>Тафсир</b> & <a href="x">`));
+  assert.ok(!last(60).includes("<a href"));
+});
+
 /* ═════════════ attacks on the webhook (from the first version) ═════════════ */
 console.log("\nАтаки");
 
@@ -730,7 +931,7 @@ await test("поддельный запрос без секрета или с ч
   assert.equal((await hook(e, msg(1, "/start n_rare-book"), "guess")).status, 401);
   assert.equal((await hook(e, msg(1, "/start n_rare-book"), e.WEBHOOK_SECRET + "x")).status, 401);
   assert.equal(sent.length, 0);
-  assert.equal(e.SUBS.m.size, 0);
+  assert.equal(e.DB.rows("SELECT * FROM subs").length, 0);
 });
 
 await test("без настроенного секрета вебхук закрыт, а не открыт для всех", async () => {
@@ -764,7 +965,7 @@ await test("подмена slug: обход пути, спецсимволы, ч
   for (const p of ["n_../../waiting", "n_rare-book:999", "n_<b>x</b>", "n_" + "a".repeat(90), "n_RARE-BOOK", "n_"]) {
     await hook(e, msg(13, `/start ${p}`));
   }
-  assert.equal([...e.SUBS.m.keys()].length, 0, "nothing stored");
+  assert.equal(e.DB.rows("SELECT * FROM subs").length, 0, "nothing stored");
   assert.ok(to(13).every((m) => /Не нашли/.test(m.text)));
 });
 
@@ -774,7 +975,7 @@ await test("подделка callback: чужая команда, мусор", a
   await hook(e, tap(14, "x:../u:14"));
   await hook(e, tap(14, "stats"));
   await hook(e, tap(14, "b:+:rare-book"));
-  assert.ok(e.SUBS.m.has("s:rare-book:14"));
+  assert.ok(sub(e, "rare-book", 14));
   assert.equal(e.DB.rows("SELECT * FROM edits").length, 0);
 });
 
@@ -782,8 +983,11 @@ await test("команды владельца недоступны осталь�
   const e = env();
   await hook(e, msg(15, "/start n_rare-book"));
   sent = [];
-  for (const c of ["/stats", "/check", "/demo", "/STATS", "/stats@khasbook_bot", "/orders", "/admin", "/logout", "книга"]) await hook(e, msg(16, c));
+  for (const c of ["/stats", "/check", "/demo", "/STATS", "/stats@khasbook_bot", "/orders", "/admin", "/logout"]) await hook(e, msg(16, c));
   assert.ok(to(16).every((m) => /Я сообщаю о поступлении/.test(m.text) && !/Для владельца/.test(m.text)));
+  await hook(e, msg(16, "Книга rare-book"));
+  assert.match(last(16), /Сообщить, когда появится|если вы ищете/i, "a customer's text is a book request, not the owner's search");
+  assert.ok(!keys(to(16).at(-1)).some((k) => /^b:/.test(k.callback_data ?? "")));
   assert.equal(to(100).length, 0);
   assert.equal(e.DB.rows("SELECT * FROM sessions").length, 0);
 });
@@ -793,14 +997,14 @@ await test("групповые чаты и каналы игнорируются
   await hook(e, msg(-100123, "/start n_rare-book", "group"));
   await hook(e, msg(-100123, "/start n_rare-book", "supergroup"));
   assert.equal(sent.length, 0);
-  assert.equal(e.SUBS.m.size, 0);
+  assert.equal(e.DB.rows("SELECT * FROM subs").length, 0);
 });
 
-await test("лимит подписок на одного пользователя (флуд KV)", async () => {
+await test("лимит подписок на одного пользователя (флуд базы)", async () => {
   const e = env();
   stock.books = Array.from({ length: 40 }, (_, i) => book(`b${i}`, 0));
   for (let i = 0; i < 40; i++) await hook(e, msg(17, `/start n_b${i}`));
-  assert.equal([...e.SUBS.m.keys()].filter((k) => k.startsWith("u:17:")).length, 30);
+  assert.equal(subsOf(e, 17).length, 30);
   assert.match(last(17), /максимум/);
 });
 

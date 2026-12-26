@@ -1,40 +1,39 @@
 /**
- * «Сообщить о поступлении»: a buyer taps the key on a book page → t.me/<bot>?start=n_<slug> → subscribed.
+ * «Сообщить о поступлении»: a buyer taps the key on a book page → t.me/<bot>?start=n_<slug> → subscribed (D1 subs).
  * A book can be waited for while it is in stock too ("next arrival"): every subscription keeps a baseline,
- * the stock it was made at (lowered as copies sell). An arrival is stock above it, so an out-of-stock wait
- * (baseline 0) fires on the first copy, a restock wait on the next delivery.
+ * the stock it was made at, lowered as copies sell. An arrival is stock above it.
  *
- * KV (binding SUBS):
- *   s:<slug>:<chat>  subscription, metadata { t, b }, b = baseline
- *   u:<chat>:<slug>  the same, indexed per user (for /list, /stop, the per-user cap)
- *   waiting          JSON array of slugs that have subscribers (one read per run instead of a list per book)
- *   seen             JSON { slug: stock } as of the last run: a book is looked at only when its stock moved
+ * An arrival is noticed two ways, and the first one wins:
+ *  • at once, when the Worker itself commits books.json (admin page, the owner's edits in the bot, orders):
+ *    stockEvent() gets the exact before → after of every book, so 3 → 0 → 1 is an arrival even when the
+ *    site was rebuilt only once and never showed the 0;
+ *  • by the published stock.json, every minute (watchStock): a rise over the last snapshot. Covers edits
+ *    made in git by hand.
+ * An arrived subscription is armed. The message goes in the minute's run once the site shows the book in
+ * stock (a minute or so after saving: the site build), so «Заказать» opens a page where it can be ordered.
  */
 import { SLUG_RE, esc, rub, plural, people, isOwner, siteButton } from "./util.js";
 import { send, tg, answer } from "./telegram.js";
 import { loadStock } from "./catalog.js";
 import { enqueue, message } from "./outbox.js";
+import { listWants, wantRow } from "./wants.js";
 
 const MAX_SUBS_PER_USER = 30;
 
 export async function subscribe(env, chat, slug) {
   if (!SLUG_RE.test(slug)) return send(env, chat, "Не нашли такую книгу. Откройте её страницу на сайте и нажмите «Сообщить о поступлении» ещё раз.");
-  const catalog = await loadStock(env);
+  const catalog = await loadStock(env, true); // fresh: the baseline is what the site shows right now
   if (!catalog.ok) return send(env, chat, "Сайт сейчас недоступен, попробуйте через пару минут.");
   const book = catalog.books.get(slug);
   if (!book) return send(env, chat, "Не нашли такую книгу. Возможно, её убрали из каталога.");
 
   const restock = book.stock > 0;
-  const mine = await listAll(env, `u:${chat}:`);
-  const already = mine.includes(`u:${chat}:${slug}`);
-  if (!already && mine.length >= MAX_SUBS_PER_USER) {
-    return send(env, chat, `У вас уже ${MAX_SUBS_PER_USER} подписок — это максимум. Посмотрите список: /list`);
-  }
+  const already = !!(await env.DB.prepare("SELECT 1 AS x FROM subs WHERE slug = ? AND chat = ?").bind(slug, chat).first());
   if (!already) {
-    const meta = { metadata: { t: Date.now(), b: Math.max(0, book.stock) } };
-    await env.SUBS.put(`s:${slug}:${chat}`, "1", meta);
-    await env.SUBS.put(`u:${chat}:${slug}`, "1", meta);
-    await addWaiting(env, slug);
+    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM subs WHERE chat = ?").bind(chat).first())?.n ?? 0;
+    if (n >= MAX_SUBS_PER_USER) return send(env, chat, `У вас уже ${MAX_SUBS_PER_USER} подписок — это максимум. Посмотрите список: /list`);
+    await env.DB.prepare("INSERT OR IGNORE INTO subs (slug, chat, base, armed, created) VALUES (?, ?, ?, 0, ?)")
+      .bind(slug, chat, Math.max(0, book.stock), Date.now()).run();
   }
 
   const head = `<b>«${esc(book.title)}»</b>${book.author ? `\n${esc(book.author)}` : ""}`;
@@ -48,24 +47,31 @@ export async function subscribe(env, chat, slug) {
   }
 
   if (!already && env.OWNER_CHAT_ID && !isOwner(env, chat)) {
-    const waiting = (await listAll(env, `s:${slug}:`)).length;
+    const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM subs WHERE slug = ?").bind(slug).first())?.n ?? 0;
     await send(env, env.OWNER_CHAT_ID, `Новый запрос${restock ? " о следующем поступлении" : ""} на книгу <b>«${esc(book.title)}»</b>\nЖдут: ${people(waiting)}`);
   }
 }
 
 export async function removeSub(env, chat, slug) {
-  await env.SUBS.delete(`s:${slug}:${chat}`);
-  await env.SUBS.delete(`u:${chat}:${slug}`);
+  await env.DB.prepare("DELETE FROM subs WHERE slug = ? AND chat = ?").bind(slug, chat).run();
 }
 
+/** Books and «Ищу книгу» requests of one person, each with a key to remove it. */
 export async function listSubs(env, chat, editMessageId) {
-  const keys = (await listAll(env, `u:${chat}:`)).map((k) => k.split(":")[2]);
-  const catalog = await loadStock(env);
+  const { results = [] } = await env.DB.prepare("SELECT slug FROM subs WHERE chat = ? ORDER BY created").bind(chat).all();
+  const wants = await listWants(env, chat);
+  const catalog = results.length ? await loadStock(env) : { ok: false };
   const title = (s) => (catalog.ok && catalog.books.get(s)?.title) || s;
-  const text = keys.length
-    ? `Вы ждёте ${keys.length} ${plural(keys.length, "книгу", "книги", "книг")}. Нажмите на книгу, чтобы отписаться:`
-    : "Подписок нет. Нажмите «Сообщить о поступлении» на странице книги на сайте.";
-  const reply_markup = { inline_keyboard: keys.filter((s) => `x:${s}`.length <= 64).map((s) => [{ text: `✕ ${title(s)}`.slice(0, 60), callback_data: `x:${s}` }]) };
+  const parts = [];
+  if (results.length) parts.push(`${results.length} ${plural(results.length, "книгу", "книги", "книг")}`);
+  if (wants.length) parts.push(`${wants.length} ${plural(wants.length, "запрос", "запроса", "запросов")} «Ищу книгу»`);
+  const text = parts.length
+    ? `Вы ждёте: ${parts.join(" и ")}. Нажмите, чтобы убрать:`
+    : "Подписок нет. Нажмите «Сообщить о поступлении» на странице книги на сайте, или напишите название книги, которую ищете: /want";
+  const reply_markup = { inline_keyboard: [
+    ...results.filter((r) => `x:${r.slug}`.length <= 64).map((r) => [{ text: `✕ ${title(r.slug)}`.slice(0, 60), callback_data: `x:${r.slug}` }]),
+    ...wants.map(wantRow),
+  ] };
   if (editMessageId) return tg(env, "editMessageText", { chat_id: chat, message_id: editMessageId, text, reply_markup });
   return send(env, chat, text, { reply_markup });
 }
@@ -77,85 +83,97 @@ export async function unsubscribeCallback(env, q, chat, slug) {
 }
 
 export async function stopAll(env, chat) {
-  const keys = await listAll(env, `u:${chat}:`);
-  for (const k of keys) await removeSub(env, chat, k.split(":")[2]);
-  const news = env.DB ? await env.DB.prepare("DELETE FROM news WHERE chat = ? RETURNING chat").bind(chat).all() : { results: [] };
-  const any = keys.length || news.results?.length;
+  const [subs, wants, news] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM subs WHERE chat = ? RETURNING slug").bind(chat),
+    env.DB.prepare("DELETE FROM wants WHERE chat = ? RETURNING id").bind(chat),
+    env.DB.prepare("DELETE FROM news WHERE chat = ? RETURNING chat").bind(chat),
+  ]);
+  const any = subs.results?.length || wants.results?.length || news.results?.length;
   return send(env, chat, any ? "Отписали от всех уведомлений. Больше писать не будем." : "Подписок не было.");
 }
 
+/** The person blocked the bot: forget what they wait for. */
 export async function forgetUser(env, chat) {
-  for (const k of await listAll(env, `u:${chat}:`)) await removeSub(env, chat, k.split(":")[2]);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM subs WHERE chat = ?").bind(chat),
+    env.DB.prepare("DELETE FROM wants WHERE chat = ?").bind(chat),
+  ]);
 }
 
-async function readWaiting(env) {
-  try { const v = JSON.parse((await env.SUBS.get("waiting")) || "[]"); return Array.isArray(v) ? v.filter((s) => SLUG_RE.test(s)) : []; }
-  catch { return []; }
+/* ───────────────────────── noticing arrivals ───────────────────────── */
+
+/** slug → stock as a buyer sees it: a hidden book counts as none. */
+const visibleStock = (list) => new Map((Array.isArray(list) ? list : [])
+  .filter((b) => b && typeof b.slug === "string" && SLUG_RE.test(b.slug))
+  .map((b) => [b.slug, b.hidden === true ? 0 : Math.max(0, Number.isInteger(b.stock) ? b.stock : 0)]));
+
+/**
+ * books.json changed by a commit of the Worker: before and after are the whole lists.
+ * A rise arms every subscription of the book, a fall lowers the baselines (and disarms at 0).
+ */
+export async function stockEvent(env, before, after) {
+  if (!env.DB) return 0;
+  const a = visibleStock(before), b = visibleStock(after);
+  return moveSubs(env, (slug) => [a.get(slug) ?? 0, b.get(slug) ?? 0], false);
 }
-async function addWaiting(env, slug) {
-  const w = await readWaiting(env);
-  if (!w.includes(slug)) await env.SUBS.put("waiting", JSON.stringify([...w, slug]));
-  // forget the last seen stock, so the next run looks at this book's subscriptions at least once
-  const seen = await readSeen(env);
-  if (slug in seen) { delete seen[slug]; await env.SUBS.put("seen", JSON.stringify(seen)); }
-}
-async function readSeen(env) {
-  try {
-    const v = JSON.parse((await env.SUBS.get("seen")) || "{}");
-    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
-  } catch { return {}; }
-}
 
-/** The stock a subscription was made at (0 for an out-of-stock wait and for old subscriptions). */
-const baseOf = (meta) => (meta && Number.isInteger(meta.b) && meta.b > 0 ? meta.b : 0);
-
-/** Looks at the published stock and queues one message per subscriber whose book arrived. */
-export async function checkArrivals(env, catalog) {
-  const waiting = await readWaiting(env);
-  const seen = await readSeen(env);
-  const nextSeen = {};
-  let queued = 0;
-  const stillWaiting = [];
-  const out = [];
-
-  for (const slug of waiting) {
-    const book = catalog.books.get(slug);
-    if (!book) { stillWaiting.push(slug); continue; }
-    nextSeen[slug] = book.stock;
-    if (seen[slug] === book.stock) { stillWaiting.push(slug); continue; } // nothing moved: no KV reads
-
-    let n = 0, left = 0;
-    for (const { name: key, metadata } of await listAll(env, `s:${slug}:`, true)) {
-      const chat = key.split(":")[2];
-      const base = baseOf(metadata);
-      if (book.stock <= base) {
-        // copies were sold: the next arrival is counted from what is left
-        if (book.stock < base) await env.SUBS.put(key, "1", { metadata: { ...metadata, b: Math.max(0, book.stock) } });
-        left++;
-        continue;
-      }
-      out.push({ kind: "arrival", ref: slug, body: message(chat, arrivalText(book, base > 0), { reply_markup: siteButton(env, "Заказать", `/book/${slug}/`) }) });
-      await removeSub(env, chat, slug); // one notification per subscription
-      n++;
+async function moveSubs(env, stockOf, published) {
+  const { results = [] } = await env.DB.prepare("SELECT DISTINCT slug FROM subs").all();
+  const st = [];
+  for (const { slug } of results) {
+    const [was, now] = stockOf(slug);
+    if (now === was) continue;
+    if (now > was) {
+      // a rise in the published file only counts above the baseline: the commit may have armed it already
+      st.push(published
+        ? env.DB.prepare("UPDATE subs SET armed = 1 WHERE slug = ? AND base < ?").bind(slug, now)
+        : env.DB.prepare("UPDATE subs SET armed = 1 WHERE slug = ?").bind(slug));
+    } else {
+      // the published file lags behind the commits: it may still show an old fall after an arrival was armed
+      st.push(published
+        ? env.DB.prepare("UPDATE subs SET base = MIN(base, ?) WHERE slug = ? AND armed = 0").bind(now, slug)
+        : env.DB.prepare("UPDATE subs SET base = MIN(base, ?1), armed = CASE WHEN ?1 = 0 THEN 0 ELSE armed END WHERE slug = ?2").bind(now, slug));
     }
-    if (left) stillWaiting.push(slug);
-    queued += n;
-    if (n && env.OWNER_CHAT_ID) {
-      out.push({ kind: "owner", body: message(env.OWNER_CHAT_ID, `Книга <b>«${esc(book.title)}»</b> поступила. Уведомление отправляем: ${people(n)}.`) });
+  }
+  if (st.length) await env.DB.batch(st);
+  return st.length;
+}
+
+/** The published stock moved between two snapshots ({ slug: stock }). */
+export function publishedMoves(env, prev, catalog) {
+  return moveSubs(env, (slug) => {
+    const b = catalog.books.get(slug);
+    return [Math.max(0, prev?.[slug] ?? 0), b && !b.hidden ? Math.max(0, b.stock) : 0];
+  }, true);
+}
+
+/** Queue the messages of armed subscriptions whose book the site already shows in stock. */
+export async function releaseArrivals(env, catalog) {
+  const { results: armed = [] } = await env.DB.prepare("SELECT DISTINCT slug FROM subs WHERE armed = 1").all();
+  const ready = armed.map((r) => r.slug).filter((s) => { const b = catalog.books.get(s); return b && !b.hidden && b.stock > 0; });
+  if (!ready.length) return 0;
+  const out = [];
+  let queued = 0;
+  for (const slug of ready) {
+    const book = catalog.books.get(slug);
+    // taken by deleting: a second run at the same time finds nothing, so nobody gets it twice
+    const { results = [] } = await env.DB.prepare("DELETE FROM subs WHERE slug = ? AND armed = 1 RETURNING chat, base").bind(slug).all();
+    for (const r of results) {
+      out.push({ kind: "arrival", ref: slug, body: message(r.chat, arrivalText(book, r.base > 0), { reply_markup: siteButton(env, "Заказать", `/book/${slug}/`) }) });
+    }
+    queued += results.length;
+    if (results.length && env.OWNER_CHAT_ID) {
+      out.push({ kind: "owner", body: message(env.OWNER_CHAT_ID, `Книга <b>«${esc(book.title)}»</b> поступила. Уведомление отправляем: ${people(results.length)}.`) });
     }
   }
   await enqueue(env, out);
-  if (stillWaiting.length !== waiting.length) await env.SUBS.put("waiting", JSON.stringify(stillWaiting));
-  for (const s of Object.keys(nextSeen)) if (!stillWaiting.includes(s)) delete nextSeen[s];
-  if (JSON.stringify(nextSeen) !== JSON.stringify(seen)) await env.SUBS.put("seen", JSON.stringify(nextSeen));
-  return { ok: true, sent: queued };
+  return queued;
 }
 
 /** Who waits for what: { slug: count }. */
 export async function waitingCounts(env) {
-  const counts = {};
-  for (const k of await listAll(env, "s:")) { const s = k.split(":")[1]; counts[s] = (counts[s] ?? 0) + 1; }
-  return counts;
+  const { results = [] } = await env.DB.prepare("SELECT slug, COUNT(*) AS n FROM subs GROUP BY slug").all();
+  return Object.fromEntries(results.map((r) => [r.slug, r.n]));
 }
 
 export function arrivalText(book, restock = false) {
@@ -167,14 +185,27 @@ export function arrivalText(book, restock = false) {
   return lines.join("\n");
 }
 
-/** KV lists come in pages: always read all of them. withMeta: { name, metadata } instead of names. */
-export async function listAll(env, prefix, withMeta = false) {
-  const names = [];
+/* ───────────────────────── the first version kept subscriptions in KV ───────────────────────── */
+
+/** Once: copy the KV subscriptions (s:<slug>:<chat>, metadata { t, b }) into D1 and drop the old keys. */
+export async function migrateKv(env) {
+  if (!env.SUBS || (await env.SUBS.get("waiting")) === null) return 0;
+  const keys = [];
   let cursor;
   do {
-    const page = await env.SUBS.list({ prefix, cursor });
-    for (const k of page.keys) names.push(withMeta ? { name: k.name, metadata: k.metadata } : k.name);
+    const page = await env.SUBS.list({ cursor });
+    keys.push(...page.keys);
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  return names;
+  const st = [];
+  for (const k of keys) {
+    const m = /^s:([a-z0-9-]{1,80}):(\d{1,20})$/.exec(k.name);
+    if (!m) continue;
+    const base = Number.isInteger(k.metadata?.b) && k.metadata.b > 0 ? k.metadata.b : 0;
+    const t = Number.isFinite(k.metadata?.t) ? k.metadata.t : Date.now();
+    st.push(env.DB.prepare("INSERT OR IGNORE INTO subs (slug, chat, base, armed, created) VALUES (?, ?, ?, 0, ?)").bind(m[1], m[2], base, t));
+  }
+  for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
+  for (const k of keys) if (/^(s|u):/.test(k.name) || k.name === "waiting" || k.name === "seen") await env.SUBS.delete(k.name);
+  return st.length;
 }

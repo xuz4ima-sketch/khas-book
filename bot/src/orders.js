@@ -85,7 +85,7 @@ async function turnstileOk(env, response, ip) {
 }
 
 /** Fixed-window counter in D1: at most `max` hits per `windowMs`. */
-async function allow(env, key, max, windowMs) {
+export async function allow(env, key, max, windowMs) {
   const t = Date.now();
   const row = await env.DB.prepare(
     `INSERT INTO rate (key, n, reset) VALUES (?1, 1, ?2)

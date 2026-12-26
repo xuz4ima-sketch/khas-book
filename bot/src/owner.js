@@ -12,24 +12,15 @@ import { loadBooks } from "./catalog.js";
 import { githubReady, updateJson } from "./github.js";
 import { STATUS, getOrder, listOrders, orderAction, ownerCard, refreshCard } from "./orders.js";
 import { createLogin, loginUrl, logoutAll } from "./auth.js";
+import { setState, takeState } from "./states.js";
+import { createWant } from "./wants.js";
 
 const EDIT_DELAY = 15_000;
-const STATE_TTL = 15 * 60_000;
-
-/* ───────────────────────── waiting for a reply ───────────────────────── */
-
-async function setState(env, chat, kind, data) {
-  await env.DB.prepare("INSERT INTO states (chat, kind, data, expires) VALUES (?, ?, ?, ?) ON CONFLICT(chat) DO UPDATE SET kind = excluded.kind, data = excluded.data, expires = excluded.expires")
-    .bind(chat, kind, data, Date.now() + STATE_TTL).run();
-}
-async function takeState(env, chat) {
-  const row = await env.DB.prepare("DELETE FROM states WHERE chat = ? RETURNING *").bind(chat).first();
-  return row && row.expires > Date.now() ? row : null;
-}
 
 /** Owner's plain text: a pending reply first (price, track number), else a book search. */
 export async function ownerText(env, chat, text) {
   const st = await takeState(env, chat);
+  if (st?.kind === "want") return createWant(env, chat, text);
   if (st?.kind === "track") {
     if (/^(нет|без|-)$/i.test(text)) return ship(env, chat, st.data, "");
     return ship(env, chat, st.data, text);

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { search, type SearchDoc } from "@/lib/search";
 import { asset } from "@/lib/asset";
 import { CloseIcon, SearchIcon } from "./Icons";
+import WantButton from "./WantButton";
 
 const HINTS = ["Ибн Каййим", "Сорок хадисов", "акыда", "Умар аль-Ашкар"];
 const KIND_LABEL: Record<SearchDoc["kind"], string> = { book: "Магазин", pdf: "Читать бесплатно", audio: "Слушать бесплатно" };
@@ -69,7 +70,8 @@ export default function SearchOverlay({ docs, onClose }: { docs: SearchDoc[]; on
 
           {q && results.length === 0 && (
             <div className="search-empty">
-              По запросу «{q}» ничего не нашлось. Проверьте написание или напишите нам — найдём книгу под заказ.
+              <p>По запросу «{q}» ничего не нашлось. Проверьте написание — или оставьте запрос: бот в Telegram сообщит, как только такая книга появится на сайте.</p>
+              <WantButton query={q.trim()} className="btn btn-outline" />
             </div>
           )}
 

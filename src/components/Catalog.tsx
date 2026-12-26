@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import BookCard, { type CardBook } from "./BookCard";
 import { Sheet } from "./BookActions";
+import WantButton from "./WantButton";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon, SortIcon } from "./Icons";
 import { search, type SearchDoc } from "@/lib/search";
 import { authorsOf } from "@/lib/stock";
@@ -198,11 +199,18 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
               {onPage.map((b) => (<BookCard key={b.slug} book={b} week={b.slug === weekSlug} />))}
             </div>
             {pages > 1 && <Pager page={page} pages={pages} onPick={goPage} />}
+            <div className="cat-want">
+              <p><b>Ищете редкую книгу?</b> Оставьте запрос — бот в Telegram сообщит, как только она появится на сайте.</p>
+              <WantButton query={f.q.trim()} className="btn btn-outline" />
+            </div>
           </>
         ) : (
           <div className="cat-empty">
-            <p>{f.q.trim() ? `По запросу «${f.q.trim()}» книг не нашлось. Проверьте написание или напишите нам: найдём книгу под заказ.` : "По этим условиям книг нет."}</p>
-            <button className="btn btn-outline" onClick={() => update({ ...EMPTY, sort: f.sort })}>Сбросить фильтры</button>
+            <p>{f.q.trim() ? `По запросу «${f.q.trim()}» книг пока нет. Оставьте запрос — бот в Telegram сообщит, как только такая книга появится на сайте.` : "По этим условиям книг нет."}</p>
+            <div className="cat-empty-actions">
+              {f.q.trim() && <WantButton query={f.q.trim()} />}
+              <button className="btn btn-outline" onClick={() => update({ ...EMPTY, sort: f.sort })}>Сбросить фильтры</button>
+            </div>
           </div>
         )}
       </div>

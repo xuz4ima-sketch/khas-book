@@ -1,6 +1,6 @@
 /**
  * New books and books back in stock.
- *  • The cron compares the published stock.json with the last snapshot (KV "allstock"). A new slug or a
+ *  • Every minute the cron compares the published stock.json with the last snapshot (KV "allstock"). A new slug or a
  *    0 → n stock is offered to the owner as a ready post with keys: В канал / Подписчикам / Оба / Не надо.
  *    The offer comes only once the site shows the book, so the «Заказать» link in the post works.
  *  • Customers subscribe with /start news (or /news) and pick genres; '*' = all.
@@ -12,12 +12,17 @@ import { enqueue, message } from "./outbox.js";
 
 /* ───────────────────────── offers to the owner ───────────────────────── */
 
-export async function detectOffers(env, catalog) {
+/** The published stock as of the last run ({ slug: stock }), and remember the new one. null on the first run. */
+export async function snapshot(env, catalog) {
   let prev = null;
   try { prev = JSON.parse((await env.SUBS.get("allstock")) || "null"); } catch { /* reset */ }
   const cur = Object.fromEntries([...catalog.books.values()].map((b) => [b.slug, b.stock]));
   if (JSON.stringify(prev) !== JSON.stringify(cur)) await env.SUBS.put("allstock", JSON.stringify(cur));
-  if (!prev || typeof prev !== "object" || !env.OWNER_CHAT_ID) return 0; // first run: only remember
+  return prev && typeof prev === "object" && !Array.isArray(prev) ? prev : null;
+}
+
+export async function detectOffers(env, catalog, prev) {
+  if (!prev || !env.OWNER_CHAT_ID) return 0; // first run: only remember
 
   const offers = [];
   for (const b of catalog.books.values()) {

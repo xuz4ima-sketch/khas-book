@@ -3,7 +3,7 @@ name = "khasbook-bot"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# every minute: the outgoing message queue and batched edits; stock and new books every 5 minutes (see cron() in src/index.js)
+# every minute: the published stock (arrivals, «Ищу книгу», new books), the outgoing queue, batched edits (see cron() in src/index.js)
 [triggers]
 crons = ["* * * * *"]
 
@@ -13,6 +13,7 @@ GITHUB_REPO = "xuz4ima-sketch/khas-book"
 CHANNEL_ID = "@khaasbook1"
 # for local runs: ALLOWED_ORIGINS = "http://localhost:3000"
 
+# stock snapshot and the deploy list (subscriptions moved to D1 in migration 0002)
 # id comes from: npx wrangler kv namespace create SUBS
 [[kv_namespaces]]
 binding = "SUBS"
