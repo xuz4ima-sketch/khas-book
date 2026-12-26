@@ -5,7 +5,7 @@
   "telegramChannel": "https://t.me/khaasbook1",
   "telegramBot": "khasbook_admin_bot",
   "email": "",
-  "siteUrl": "https://khasbook.ru",
+  "siteUrl": "https://khasbook.vercel.app",
   "operator": "",
   "metrikaId": "",
   "botApi": "https://khasbook-bot.nini-dela-worker.workers.dev",

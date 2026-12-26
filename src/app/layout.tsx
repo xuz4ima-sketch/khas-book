@@ -12,6 +12,7 @@ import ServiceWorker from "@/components/ServiceWorker";
 import { books, library, settings } from "@/lib/data";
 import type { SearchDoc } from "@/lib/search";
 import { rub } from "@/lib/format";
+import { asset } from "@/lib/asset";
 
 // same pair as Bader Market: Oswald for headings, Montserrat for text and prices
 // preload only the subsets the first screen draws with; the rest still load on demand through unicode-range
@@ -24,7 +25,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(settings.siteUrl),
   title: { default: "KHAS BOOK — исламские книги и бесплатная библиотека", template: "%s — KHAS BOOK" },
   description: "Магазин исламских книг с доставкой по России: акыда, хадисы, тафсир, фикх, редкие издания. Бесплатная библиотека: читать PDF и слушать аудиокниги онлайн.",
-  openGraph: { type: "website", locale: "ru_RU", siteName: "KHAS BOOK" },
+  // the card under a link sent in WhatsApp / Telegram / VK; book pages put their own cover there instead
+  openGraph: {
+    type: "website", locale: "ru_RU", siteName: "KHAS BOOK",
+    images: [{ url: asset("og.jpg"), width: 1200, height: 630, alt: "KHAS BOOK — книжный магазин исламской литературы" }],
+  },
+  twitter: { card: "summary_large_image", images: [asset("og.jpg")] },
 };
 
 export const viewport: Viewport = { themeColor: "#203d4d", width: "device-width", initialScale: 1 };
