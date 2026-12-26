@@ -195,7 +195,12 @@ function BookEditor({ initial, isNew, draftPhoto, onClose, onSaved }: { initial:
   });
 
   const remove = () => run(async () => {
-    try { await api.saveBooks([{ op: "delete", slug: b.slug }]); say("Книга удалена. Сайт обновится через 1–2 минуты."); await onSaved(); }
+    try {
+      const r = await api.saveBooks([{ op: "delete", slug: b.slug }]);
+      const swap = r.replaced?.length ? ` На витрине вместо неё: ${r.replaced.join(", ")}.` : "";
+      say(`Книга удалена совсем: из каталога, с обложкой и фото, вместе с подписками на неё.${swap} Сайт обновится через 1–2 минуты.`);
+      await onSaved();
+    }
     catch (e) { setErr(errText(e)); }
   });
 
@@ -335,7 +340,7 @@ function BookEditor({ initial, isNew, draftPhoto, onClose, onSaved }: { initial:
 
       <div className="adm-bar adm-bar-editor">
         {!isNew && !confirmDel && <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDel(true)}>Удалить</button>}
-        {confirmDel && <><span>Удалить книгу с сайта?</span><button className="btn btn-ghost btn-sm" onClick={() => setConfirmDel(false)}>Нет</button><button className="btn btn-primary btn-sm" disabled={busy} onClick={remove}>Да, удалить</button></>}
+        {confirmDel && <><span>Удалить книгу совсем? Обложка, фото и подписки на неё тоже удалятся, вернуть нельзя.</span><button className="btn btn-ghost btn-sm" onClick={() => setConfirmDel(false)}>Нет</button><button className="btn btn-primary btn-sm" disabled={busy} onClick={remove}>Да, удалить</button></>}
         {!confirmDel && <button className="btn btn-primary btn-sm" disabled={busy} onClick={save}>{busy ? "Сохраняю…" : isNew ? "Опубликовать" : "Сохранить"}</button>}
       </div>
     </div>

@@ -79,7 +79,7 @@ export class Api {
   orderAction = (number: string, action: "confirm" | "ship" | "cancel", extra: { force?: boolean; track?: string } = {}) =>
     this.call<{ order: Order; note?: string }>(`/api/admin/orders/${number}`, { body: { action, ...extra } });
   summary = () => this.call<Summary>("/api/admin/summary");
-  saveBooks = (ops: BookOp[], uploads: Upload[] = []) => this.call<{ sha: string }>("/api/admin/books", { body: { ops, uploads } });
+  saveBooks = (ops: BookOp[], uploads: Upload[] = []) => this.call<{ sha: string; replaced?: string[] }>("/api/admin/books", { body: { ops, uploads } });
   saveFile = (file: "genres" | "library" | "home" | "settings", data: unknown, uploads: Upload[] = []) =>
     this.call<{ sha: string }>("/api/admin/file", { body: { file, data, uploads } });
   draft = (id: string) => this.call<{ draft: { id: string; status: string; title: string; author: string; price: number | null; stock: number } }>(`/api/admin/draft/${id}`).then((r) => r.draft);

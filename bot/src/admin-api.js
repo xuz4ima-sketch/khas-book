@@ -133,9 +133,59 @@ async function saveBooks(env, body) {
         if (!uploads.some((u) => u.path === `public/${p}`)) files.push({ path: `public/${p}`, remove: true });
       }
     }
-    return { files, result: { count: list.length } };
+    // the home page must not name a book that is gone: its place there gets another one, chosen as the site would
+    const gone = removed.filter((b) => !list.some((x) => x.slug === b.slug)).map((b) => b.slug);
+    let replaced = [];
+    if (gone.length) {
+      const home = await read(FILES.home);
+      replaced = fixHome(home, list);
+      if (replaced.length) files.push({ path: FILES.home, json: home });
+    }
+    return { files, result: { count: list.length, gone, replaced } };
   });
-  return done(r);
+  if (r.ok && r.result?.gone?.length) await forgetBooks(env, r.result.gone);
+  return r.ok ? { ok: true, sha: r.sha, replaced: r.result?.replaced ?? [] } : { ok: false, error: r.error };
+}
+
+const HOME_SPOTS = [
+  { name: "Выбор магазина", get: (h) => h.bookOfWeek, set: (h, v) => { h.bookOfWeek = v; }, fits: (b) => b.tags?.includes("recommended") },
+  { name: "Редкая", get: (h) => h.showcase?.rare, set: (h, v) => { h.showcase.rare = v; }, fits: (b) => b.rare },
+  { name: "Хит", get: (h) => h.showcase?.hit, set: (h, v) => { h.showcase.hit = v; }, fits: (b) => b.tags?.includes("hit") },
+  { name: "Новинка", get: (h) => h.showcase?.new, set: (h, v) => { h.showcase.new = v; }, fits: (b) => b.tags?.includes("new") },
+];
+
+/** Put another book where home.json names one that is not in the list; what changed, as «Редкая: «Название»». */
+export function fixHome(home, list) {
+  if (!home || typeof home !== "object" || !list.length) return [];
+  home.showcase ??= {};
+  const have = new Set(list.map((b) => b.slug));
+  const used = new Set(HOME_SPOTS.map((s) => s.get(home)).filter((v) => have.has(v)));
+  const out = [];
+  for (const spot of HOME_SPOTS) {
+    const cur = spot.get(home);
+    if (cur == null || have.has(cur)) continue;
+    const shown = (b) => !b.hidden && b.stock > 0 && !used.has(b.slug);
+    const b = list.find((x) => shown(x) && spot.fits(x)) ?? list.find(shown) ?? list.find((x) => !used.has(x.slug)) ?? list[0];
+    spot.set(home, b.slug);
+    used.add(b.slug);
+    out.push(`${spot.name}: «${b.title}»`);
+  }
+  return out;
+}
+
+/** A deleted book leaves nothing in the bot: no one waits for it, no queued edit, offer or message names it. */
+async function forgetBooks(env, slugs) {
+  const st = [];
+  for (const slug of slugs) {
+    st.push(
+      env.DB.prepare("DELETE FROM subs WHERE slug = ?").bind(slug),
+      env.DB.prepare("DELETE FROM edits WHERE slug = ?").bind(slug),
+      env.DB.prepare("DELETE FROM want_hits WHERE slug = ?").bind(slug),
+      env.DB.prepare("DELETE FROM outbox WHERE kind = 'arrival' AND ref = ?").bind(slug),
+      env.DB.prepare("UPDATE posts SET status = 'skipped' WHERE slug = ? AND status = 'offered'").bind(slug),
+    );
+  }
+  try { await env.DB.batch(st); } catch (e) { console.error("forget books", e?.stack || e); }
 }
 
 const done = (r) => (r.ok ? { ok: true, sha: r.sha } : { ok: false, error: r.error });

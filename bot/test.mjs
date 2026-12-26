@@ -638,6 +638,31 @@ await test("удаление книги убирает её обложки, ко
   assert.ok(!gh.files().has("public/covers/rare-book.webp") && !gh.files().has("public/covers/sm/rare-book.webp"));
 });
 
+await test("удалённая книга уходит и с витрины, и из бота: подписки, очередь, правки, предложения", async () => {
+  const e = ghEnv();
+  const s = await login(e);
+  const t = Date.now();
+  e.DB.db.exec(`INSERT INTO subs (slug, chat, base, armed, created) VALUES ('rare-book', '555', 0, 1, ${t}), ('in-book', '555', 0, 0, ${t})`);
+  e.DB.db.exec(`INSERT INTO edits (slug, stock_delta, price, updated) VALUES ('rare-book', 2, NULL, ${t})`);
+  e.DB.db.exec(`INSERT INTO posts (slug, kind, created, status) VALUES ('rare-book', 'new', ${t}, 'offered')`);
+  e.DB.db.exec(`INSERT INTO outbox (method, body, kind, ref) VALUES ('sendMessage', '{}', 'arrival', 'rare-book'), ('sendMessage', '{}', 'arrival', 'in-book')`);
+  const r = await (await api(e, "/api/admin/books", { method: "POST", session: s, body: { ops: [{ op: "delete", slug: "rare-book" }] } })).json();
+  assert.ok(r.ok, JSON.stringify(r));
+  const home = gh.json("content/home.json");
+  const slugs = new Set(gh.json("content/books.json").map((b) => b.slug));
+  assert.ok(slugs.has(home.showcase.rare) && home.showcase.rare !== "rare-book", home.showcase.rare);
+  assert.ok(slugs.has(home.bookOfWeek) && slugs.has(home.showcase.hit) && slugs.has(home.showcase.new));
+  assert.equal(r.replaced.length, 1);
+  assert.match(r.replaced[0], /^Редкая: «/);
+  assert.deepEqual(e.DB.rows("SELECT slug FROM subs").map((x) => x.slug), ["in-book"]);
+  assert.equal(e.DB.rows("SELECT * FROM edits WHERE slug = 'rare-book'").length, 0);
+  assert.equal(e.DB.rows("SELECT status FROM posts WHERE slug = 'rare-book'")[0].status, "skipped");
+  assert.deepEqual(e.DB.rows("SELECT ref FROM outbox WHERE kind = 'arrival'").map((x) => x.ref), ["in-book"]);
+  // the home page saves again: it names no deleted book
+  const save = await (await api(e, "/api/admin/file", { method: "POST", session: s, body: { file: "home", data: home } })).json();
+  assert.ok(save.ok, JSON.stringify(save));
+});
+
 await test("обложка только в JPEG (Safari) убирает старые webp, сайт сделает их заново при сборке", async () => {
   const e = ghEnv();
   const s = await login(e);
