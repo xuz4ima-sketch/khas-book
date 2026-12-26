@@ -13,4 +13,7 @@ const startParam = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
 export const tgNotifyLink = (slug: string) =>
   `https://t.me/${settings.telegramBot.replace(/[^A-Za-z0-9_]/g, "")}?start=${startParam(`n_${slug}`)}`;
 
+/** The bot's newsletter: new books and books back in stock, by genre. */
+export const tgNewsLink = () => `https://t.me/${settings.telegramBot.replace(/[^A-Za-z0-9_]/g, "")}?start=news`;
+
 export const tgBotLink = () => `https://t.me/${settings.telegramBot.replace(/[^A-Za-z0-9_]/g, "")}`;

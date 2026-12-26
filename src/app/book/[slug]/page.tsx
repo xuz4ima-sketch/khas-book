@@ -6,7 +6,7 @@ import BackButton from "@/components/BackButton";
 import Shelf from "@/components/Shelf";
 import { AddToCartButton, BuyBar, FavButton, NotifyButton } from "@/components/BookActions";
 import { ListenIcon, ReadIcon } from "@/components/Icons";
-import { authorsOf, books, getBook, getGenre, getLibraryItem, gradeLabel, settings, similarBooks, stockState } from "@/lib/data";
+import { authorsOf, books, getBook, getGenre, getLibraryItem, gradeLabel, settings, shippingNames, similarBooks, stockState } from "@/lib/data";
 import { toCard } from "@/components/BookCard";
 import { plural, rub } from "@/lib/format";
 import { coverSrc } from "@/lib/asset";
@@ -172,7 +172,7 @@ export default async function BookPage({ params }: Params) {
                 ))}
               </dl>
               <p className="delivery-note">
-                Отправляем Почтой России и Ozon по всей стране. <Link href="/delivery/" className="link">Доставка и оплата</Link>
+                Отправляем по всей стране: {shippingNames()}. <Link href="/delivery/" className="link">Доставка и оплата</Link>
               </p>
             </section>
           </div>

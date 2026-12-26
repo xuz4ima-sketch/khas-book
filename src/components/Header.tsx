@@ -8,7 +8,7 @@ import { CartIcon, CloseIcon, DotsGridIcon, HeartIcon, SearchIcon, TelegramIcon,
 import { cart, favorites } from "@/lib/store";
 import { haptic } from "@/lib/haptic";
 import { noteRoute } from "@/lib/nav";
-import { waLink } from "@/lib/links";
+import { tgNewsLink, waLink } from "@/lib/links";
 import type { SearchDoc } from "@/lib/search";
 import settings from "@content/settings.json"; // the JSON alone: lib/data would pull the whole catalog into the client bundle
 
@@ -163,6 +163,7 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
           <div className="nav-foot" style={{ "--i": NAV.length } as React.CSSProperties}>
             <a className="btn btn-light" href={waLink("Ассаляму алейкум!")} target="_blank" rel="noopener"><WhatsAppIcon /> WhatsApp</a>
             <a className="btn btn-glass" href={settings.telegramChannel} target="_blank" rel="noopener"><TelegramIcon /> Telegram</a>
+            <a className="btn btn-glass" href={tgNewsLink()} target="_blank" rel="noopener"><TelegramIcon /> Новинки</a>
             <span className="nav-note">{settings.tagline} · исламская литература</span>
           </div>
         </div>

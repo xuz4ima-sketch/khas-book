@@ -3,9 +3,62 @@
   "tagline": "Книжный магазин и библиотека",
   "whatsapp": "79224865670",
   "telegramChannel": "https://t.me/khaasbook1",
-  "telegramBot": "khasbook_bot",
+  "telegramBot": "khasbook_admin_bot",
   "email": "",
   "siteUrl": "https://khasbook.ru",
   "operator": "",
-  "metrikaId": ""
+  "metrikaId": "",
+  "botApi": "https://khasbook-bot.nini-dela-worker.workers.dev",
+  "turnstileSiteKey": "",
+  "deliveries": [
+    {
+      "id": "post",
+      "label": "Почта России",
+      "address": "Адрес с индексом",
+      "placeholder": "450000, г. Уфа, ул. Ленина, д. 1, кв. 2",
+      "enabled": true
+    },
+    {
+      "id": "ozon",
+      "label": "Ozon, пункт выдачи",
+      "address": "Город и адрес пункта Ozon",
+      "placeholder": "г. Казань, ул. Баумана, 15",
+      "enabled": true
+    },
+    {
+      "id": "cdek",
+      "label": "СДЭК",
+      "address": "Город и адрес пункта СДЭК или ваш адрес",
+      "placeholder": "г. Грозный, пр. Путина, 3 (пункт СДЭК)",
+      "enabled": true
+    },
+    {
+      "id": "wb",
+      "label": "Wildberries, пункт выдачи",
+      "address": "Город и адрес пункта WB",
+      "placeholder": "г. Махачкала, ул. Гамидова, 10",
+      "enabled": true
+    },
+    {
+      "id": "yandex",
+      "label": "Яндекс, пункт выдачи",
+      "address": "Город и адрес пункта Яндекса",
+      "placeholder": "г. Москва, ул. Тверская, 7",
+      "enabled": true
+    },
+    {
+      "id": "courier",
+      "label": "Курьер по городу",
+      "address": "Адрес доставки",
+      "placeholder": "ул. Ленина, д. 1, кв. 2, подъезд 3",
+      "enabled": true
+    },
+    {
+      "id": "pickup",
+      "label": "Самовывоз",
+      "address": "",
+      "placeholder": "",
+      "enabled": true
+    }
+  ]
 }

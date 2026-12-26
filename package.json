@@ -2,6 +2,7 @@
   "name": "khas-book",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "predev": "node scripts/copy-pdfjs.mjs && node scripts/make-thumbs.mjs",
     "dev": "next dev",

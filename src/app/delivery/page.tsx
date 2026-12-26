@@ -1,16 +1,18 @@
 import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { deliveries, shippingNames } from "@/lib/data";
+import { needsAddress } from "@/lib/order";
 
 export const metadata: Metadata = {
   title: "Доставка и оплата",
-  description: "Отправляем Почтой России и Ozon по всей стране. Стоимость доставки сообщаем в WhatsApp, оплата переводом или по СБП после подтверждения заказа.",
+  description: `Отправляем по всей стране: ${shippingNames()}. Стоимость доставки сообщаем в WhatsApp, оплата переводом или по СБП после подтверждения заказа.`,
   alternates: { canonical: "/delivery/" },
 };
 
 const STEPS = [
   ["Корзина", "Соберите книги в корзину и заполните короткую форму: имя, телефон, адрес."],
-  ["WhatsApp", "Заказ откроется готовым сообщением в WhatsApp — останется нажать «Отправить»."],
+  ["WhatsApp", "Заказ сразу получит менеджер, а в WhatsApp откроется готовое сообщение — нажмите «Отправить», чтобы продолжить разговор."],
   ["Подтверждение", "Менеджер проверит наличие и напишет стоимость доставки до вашего города."],
   ["Оплата", "Оплачиваете переводом или по СБП. После оплаты отправляем заказ и присылаем трек-номер."],
 ];
@@ -28,8 +30,12 @@ export default function DeliveryPage() {
       <div className="prose">
         <h2>Способы доставки</h2>
         <dl className="specs">
-          <div><dt>Почта России</dt><dd>В любой населённый пункт страны. Нужен адрес с индексом.</dd></div>
-          <div><dt>Ozon</dt><dd>В пункт выдачи Ozon в вашем городе.</dd></div>
+          {deliveries().map((d) => (
+            <div key={d.id}>
+              <dt>{d.label}</dt>
+              <dd>{needsAddress(d) ? `При заказе укажите: ${d.address.charAt(0).toLowerCase()}${d.address.slice(1)}.` : "Заберёте заказ сами: адрес пришлём после подтверждения."}</dd>
+            </div>
+          ))}
         </dl>
         <p>Стоимость зависит от веса посылки и города, поэтому её называет менеджер после оформления заказа. Сроки — обычно от 3 до 10 дней.</p>
         <h2>Оплата</h2>

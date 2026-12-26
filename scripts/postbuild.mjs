@@ -37,16 +37,21 @@ for (const dir of segDirs.sort((a, b) => b.length - a.length)) {
 
 /* 2 ── CSP meta with script hashes */
 const METRIKA = "https://mc.yandex.ru";
+// the bot Worker (orders, the admin panel) and the invisible captcha, only when they are set up
+const settings = JSON.parse(readFileSync(join(process.cwd(), "content", "settings.json"), "utf8"));
+let BOT = "";
+try { if (settings.botApi) BOT = new URL(settings.botApi).origin; } catch { console.warn("postbuild: settings.botApi is not a URL"); }
+const CAPTCHA = settings.turnstileSiteKey ? "https://challenges.cloudflare.com" : "";
 const policy = (hashes) => [
   "default-src 'self'",
-  `script-src 'self' ${hashes.join(" ")} 'wasm-unsafe-eval' ${METRIKA} https://yastatic.net`,
+  `script-src 'self' ${hashes.join(" ")} 'wasm-unsafe-eval' ${METRIKA} https://yastatic.net ${CAPTCHA}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${METRIKA}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${METRIKA}`,
-  "media-src 'self'",
+  `connect-src 'self' ${METRIKA} ${BOT}`.trim(),
+  "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "frame-src 'none'",
+  CAPTCHA ? `frame-src ${CAPTCHA}` : "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

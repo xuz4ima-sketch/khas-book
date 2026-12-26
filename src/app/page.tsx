@@ -5,7 +5,7 @@ import LibraryRooms from "@/components/LibraryRooms";
 import Showcase from "@/components/Showcase";
 import { toCard } from "@/components/BookCard";
 import { ArrowRightIcon, CardIcon, CartIcon, ChatIcon, TelegramIcon, TruckIcon } from "@/components/Icons";
-import { books, genres, home, library, settings } from "@/lib/data";
+import { books, genres, home, library, settings, shippingNames } from "@/lib/data";
 import { waLink } from "@/lib/links";
 import { asset } from "@/lib/asset";
 
@@ -59,8 +59,8 @@ export default function HomePage() {
               <p>Если нужной книги нет в каталоге, напишите нам: часть редких экземпляров доступна под заказ.</p>
             </div>
             <dl className="facts">
-              <div><dt><span className="fact-ico" aria-hidden="true"><TruckIcon /></span><span className="fact-label">Доставка</span></dt><dd>Почта России и Ozon, по всей стране</dd></div>
-              <div><dt><span className="fact-ico" aria-hidden="true"><CartIcon /></span><span className="fact-label">Заказ</span></dt><dd>Корзина на сайте, подтверждение в WhatsApp</dd></div>
+              <div><dt><span className="fact-ico" aria-hidden="true"><TruckIcon /></span><span className="fact-label">Доставка</span></dt><dd>{shippingNames()}, по всей стране</dd></div>
+              <div><dt><span className="fact-ico" aria-hidden="true"><CartIcon /></span><span className="fact-label">Заказ</span></dt><dd>Корзина на сайте, разговор с менеджером в WhatsApp</dd></div>
               <div><dt><span className="fact-ico" aria-hidden="true"><CardIcon /></span><span className="fact-label">Оплата</span></dt><dd>Переводом или по СБП после подтверждения</dd></div>
             </dl>
             <Link href="/about/" className="btn btn-primary about-more">Подробнее о магазине<ArrowRightIcon /></Link>
