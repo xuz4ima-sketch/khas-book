@@ -1,3 +1,4 @@
+import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import { settings } from "@/lib/data";
 
@@ -10,6 +11,7 @@ export default function PrivacyPage() {
   const operator = settings.operator || "владелец интернет-магазина KHAS BOOK";
   return (
     <div className="wrap page text-page">
+      <HomeButton />
       <h1 className="page-title">Политика конфиденциальности</h1>
       <div className="prose">
         <p>Документ описывает, какие персональные данные собирает сайт {settings.siteUrl.replace("https://", "")} и как они используются, в соответствии с Федеральным законом № 152-ФЗ «О персональных данных». Оператор персональных данных — {operator}.</p>

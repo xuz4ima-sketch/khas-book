@@ -4,7 +4,7 @@ import Catalog from "@/components/Catalog";
 import LibraryRooms from "@/components/LibraryRooms";
 import Showcase from "@/components/Showcase";
 import { toCard } from "@/components/BookCard";
-import { ArrowRightIcon, ChatIcon, TelegramIcon } from "@/components/Icons";
+import { ArrowRightIcon, CardIcon, CartIcon, ChatIcon, TelegramIcon, TruckIcon } from "@/components/Icons";
 import { books, genres, home, library, settings } from "@/lib/data";
 import { waLink } from "@/lib/links";
 import { asset } from "@/lib/asset";
@@ -52,15 +52,15 @@ export default function HomePage() {
           </div>
           <div className="reveal">
             <div className="about-text">
-              <p>KHAS BOOK — небольшой книжный магазин. Мы отбираем издания по акыде, хадисам, тафсиру и нраву, ищем редкие и закончившиеся тиражи и отправляем их по всей России.</p>
+              <p><strong className="brand-name">KHAS BOOK</strong> — небольшой книжный магазин. Мы отбираем издания по акыде, хадисам, тафсиру и нраву, ищем редкие и закончившиеся тиражи и отправляем их по всей России.</p>
               <p>Если нужной книги нет в каталоге, напишите нам: часть редких экземпляров доступна под заказ.</p>
             </div>
             <dl className="facts">
-              <div><dt>Доставка</dt><dd>Почта России и Ozon, по всей стране</dd></div>
-              <div><dt>Заказ</dt><dd>Корзина на сайте, подтверждение в WhatsApp</dd></div>
-              <div><dt>Оплата</dt><dd>Переводом или по СБП после подтверждения</dd></div>
+              <div><dt><span className="fact-ico" aria-hidden="true"><TruckIcon /></span><span className="fact-label">Доставка</span></dt><dd>Почта России и Ozon, по всей стране</dd></div>
+              <div><dt><span className="fact-ico" aria-hidden="true"><CartIcon /></span><span className="fact-label">Заказ</span></dt><dd>Корзина на сайте, подтверждение в WhatsApp</dd></div>
+              <div><dt><span className="fact-ico" aria-hidden="true"><CardIcon /></span><span className="fact-label">Оплата</span></dt><dd>Переводом или по СБП после подтверждения</dd></div>
             </dl>
-            <p style={{ marginTop: 24 }}><Link href="/about/" className="link">Подробнее о магазине</Link></p>
+            <Link href="/about/" className="btn btn-primary about-more">Подробнее о магазине<ArrowRightIcon /></Link>
           </div>
         </div>
       </section>
@@ -69,7 +69,7 @@ export default function HomePage() {
       <Showcase />
 
       <div className="wrap cat-intro" id="catalog">
-        <h2 className="page-title">Исламские книги</h2>
+        <h2 className="page-title">Каталог книг</h2>
       </div>
       <Catalog books={books.map(toCard)} genres={genres} weekSlug={home.bookOfWeek} />
 
@@ -81,7 +81,7 @@ export default function HomePage() {
               <h2 className="section-title" id="lib-title">Читальный зал</h2>
               <p className="lib-intro">Книги и аудиокниги бесплатно, прямо на сайте. Без регистрации: место, где вы остановились, запоминается.</p>
             </div>
-            <Link href="/library/" className="lib-all">Вся библиотека</Link>
+            <Link href="/library/" className="btn btn-glass lib-all">Вся библиотека<ArrowRightIcon /></Link>
           </div>
           <LibraryRooms pdfs={library.filter((l) => l.type === "pdf")} audios={library.filter((l) => l.type === "audio")} />
         </div>

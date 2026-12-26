@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import HomeButton from "./HomeButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Cover from "./Cover";
 import { ChatIcon, CheckIcon, CloseIcon } from "./Icons";
@@ -48,6 +49,7 @@ export default function CartView({ catalog, whatsapp, siteUrl }: { catalog: Orde
   if (!lines.length) {
     return (
       <div className="wrap page">
+        <HomeButton />
         <h1 className="page-title">Корзина</h1>
         {dropped.length > 0 && <p className="notice">Закончились и убраны из корзины: {dropped.join(", ")}.</p>}
         <div className="empty">
@@ -60,6 +62,7 @@ export default function CartView({ catalog, whatsapp, siteUrl }: { catalog: Orde
 
   return (
     <div className="wrap page">
+      <HomeButton />
       <h1 className="page-title">Корзина</h1>
       {dropped.length > 0 && <p className="notice">Закончились и убраны из корзины: {dropped.join(", ")}.</p>}
 
@@ -232,7 +235,7 @@ function SentView({ sent, whatsapp, onNew }: { sent: Sent; whatsapp: string; onN
         <figcaption>Текст сообщения</figcaption>
         <WaText text={sent.text} />
       </figure>
-      <button className="reset sent-new" onClick={onNew}><CloseIcon /> Скрыть и вернуться к покупкам</button>
+      <button className="btn btn-ghost sent-new" onClick={onNew}><CloseIcon /> Скрыть и вернуться к покупкам</button>
     </div>
   );
 }

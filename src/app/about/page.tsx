@@ -1,3 +1,4 @@
+import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="wrap page text-page">
+      <HomeButton />
       <h1 className="page-title">О магазине</h1>
       <div className="prose">
         <p className="page-lead">KHAS BOOK — небольшой книжный магазин исламской литературы. Мы продаём бумажные книги и отправляем их по всей России.</p>

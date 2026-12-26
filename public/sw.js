@@ -3,7 +3,7 @@
    - covers, photos, pattern, pdf.js files: from the cache at once, refreshed in the background.
    - pages, router data, stock.json: network first, the cached copy only when offline.
    - library PDFs and audio are not touched (big files, range requests). */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `static-${VERSION}`;
 const MEDIA = `media-${VERSION}`;
 const PAGES = `pages-${VERSION}`;

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import HomeButton from "./HomeButton";
 import { useEffect, useState } from "react";
 import BookCard, { type CardBook } from "./BookCard";
 import { favorites } from "@/lib/store";
@@ -14,6 +15,7 @@ export default function FavoritesView({ books }: { books: CardBook[] }) {
 
   return (
     <div className="wrap page">
+      <HomeButton />
       <div className="page-head">
         <h1 className="page-title">Избранное</h1>
         {ready && list.length > 0 && (

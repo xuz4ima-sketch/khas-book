@@ -14,6 +14,7 @@ import settings from "@content/settings.json"; // the JSON alone: lib/data would
 
 /* full-screen menu, after the Arcan Decor site: big numbered lines that rise one by one */
 const NAV = [
+  { href: "/", label: "Главная" },
   { href: "/catalog/", label: "Каталог" },
   { href: "/catalog/?sort=new", label: "Новинки" },
   { href: "/library/", label: "Библиотека" },
@@ -38,7 +39,7 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
   const pathname = usePathname();
   const router = useRouter();
   // "Новинки" shares the /catalog/ path, so only the bare catalog link marks the page
-  const isCurrent = (href: string) => !href.includes("?") && pathname.startsWith(href);
+  const isCurrent = (href: string) => (href === "/" ? pathname === "/" : !href.includes("?") && pathname.startsWith(href));
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartFx, setCartFx] = useState<"" | "drive" | "arrive" | "bump">("");

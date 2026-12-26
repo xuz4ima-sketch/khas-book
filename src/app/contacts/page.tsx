@@ -1,3 +1,4 @@
+import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import { settings } from "@/lib/data";
 import { tgBotLink, waLink } from "@/lib/links";
@@ -17,6 +18,7 @@ const phone = (d: string) => {
 export default function ContactsPage() {
   return (
     <div className="wrap page text-page">
+      <HomeButton />
       <h1 className="page-title">Контакты</h1>
       <ul className="contacts">
         <li>
@@ -24,7 +26,7 @@ export default function ContactsPage() {
           <div>
             <h2>WhatsApp</h2>
             <p>Заказы, вопросы о книгах, поиск редких изданий.</p>
-            <a className="link" href={waLink("Ассаляму алейкум!")} target="_blank" rel="noopener">{phone(settings.whatsapp)}</a>
+            <a className="btn btn-outline btn-sm" href={waLink("Ассаляму алейкум!")} target="_blank" rel="noopener">{phone(settings.whatsapp)}</a>
           </div>
         </li>
         <li>
@@ -32,7 +34,7 @@ export default function ContactsPage() {
           <div>
             <h2>Telegram-канал</h2>
             <p>Новинки и поступления раньше всех.</p>
-            <a className="link" href={settings.telegramChannel} target="_blank" rel="noopener">{settings.telegramChannel.replace("https://", "")}</a>
+            <a className="btn btn-outline btn-sm" href={settings.telegramChannel} target="_blank" rel="noopener">{settings.telegramChannel.replace("https://", "")}</a>
           </div>
         </li>
         <li>
@@ -40,13 +42,13 @@ export default function ContactsPage() {
           <div>
             <h2>Бот уведомлений</h2>
             <p>Пришлёт сообщение с ценой, как только нужная книга появится.</p>
-            <a className="link" href={tgBotLink()} target="_blank" rel="noopener">@{settings.telegramBot}</a>
+            <a className="btn btn-outline btn-sm" href={tgBotLink()} target="_blank" rel="noopener">@{settings.telegramBot}</a>
           </div>
         </li>
         {settings.email && (
           <li>
             <ChatIcon />
-            <div><h2>Почта</h2><a className="link" href={`mailto:${settings.email}`}>{settings.email}</a></div>
+            <div><h2>Почта</h2><a className="btn btn-outline btn-sm" href={`mailto:${settings.email}`}>{settings.email}</a></div>
           </li>
         )}
       </ul>

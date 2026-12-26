@@ -1,3 +1,4 @@
+import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -17,6 +18,7 @@ const STEPS = [
 export default function DeliveryPage() {
   return (
     <div className="wrap page text-page">
+      <HomeButton />
       <h1 className="page-title">Доставка и оплата</h1>
       <ol className="steps">
         {STEPS.map(([t, d], i) => (

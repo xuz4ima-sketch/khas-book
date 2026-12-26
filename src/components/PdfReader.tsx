@@ -152,7 +152,7 @@ export default function PdfReader({ slug, title, author, file, pages: declared }
             <span>из {total || "…"}</span>
             <button type="button" className="icon-btn" onClick={() => go(page + 1)} disabled={!doc || page >= (doc?.numPages ?? 0)} aria-label="Следующая страница">›</button>
           </form>
-          <a className="reader-dl" href={url} download>Скачать PDF</a>
+          <a className="reader-dl" href={url} download><span>Скачать </span>PDF</a>
         </div>
       </div>
 

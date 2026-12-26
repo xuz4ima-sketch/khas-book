@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import BookCard, { type CardBook } from "./BookCard";
 import { Sheet } from "./BookActions";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon, SortIcon } from "./Icons";
+import { search, type SearchDoc } from "@/lib/search";
 import { authorsOf } from "@/lib/stock";
 import { plural } from "@/lib/format";
 
 type Genre = { slug: string; title: string };
 type Sort = "default" | "new" | "popular" | "cheap" | "expensive";
 type Cond = "" | "new" | "used";
-type Filters = { genre: string; pub: string[]; author: string[]; stock: boolean; cond: Cond; rare: boolean; sort: Sort; page: number };
+type Filters = { q: string; genre: string; pub: string[]; author: string[]; stock: boolean; cond: Cond; rare: boolean; sort: Sort; page: number };
 type Facet = "genre" | "pub" | "author" | "stock" | "cond" | "rare";
 
 const SORTS: { v: Sort; label: string }[] = [
@@ -19,7 +20,7 @@ const SORTS: { v: Sort; label: string }[] = [
   { v: "cheap", label: "Сначала дешевле" },
   { v: "expensive", label: "Сначала дороже" },
 ];
-const EMPTY: Filters = { genre: "", pub: [], author: [], stock: false, cond: "", rare: false, sort: "default", page: 1 };
+const EMPTY: Filters = { q: "", genre: "", pub: [], author: [], stock: false, cond: "", rare: false, sort: "default", page: 1 };
 /* books on one page: 6 rows of 2 on a phone, 3 rows of 4 on a laptop */
 const PER_PAGE = 12;
 
@@ -30,6 +31,7 @@ function parse(search: string): Filters {
   const sort = p.get("sort") as Sort;
   const cond = p.get("cond") as Cond;
   return {
+    q: (p.get("q") ?? "").slice(0, 100),
     genre: (p.get("genre") ?? "").slice(0, 40),
     pub: p.getAll("pub").slice(0, 20).map((v) => v.slice(0, 120)).filter(Boolean),
     author: list("author"),
@@ -43,6 +45,7 @@ function parse(search: string): Filters {
 
 function serialize(f: Filters) {
   const p = new URLSearchParams();
+  if (f.q.trim()) p.set("q", f.q.trim());
   if (f.genre) p.set("genre", f.genre);
   f.pub.forEach((v) => p.append("pub", v));
   f.author.forEach((v) => p.append("author", v));
@@ -83,7 +86,7 @@ function sortBooks(list: CardBook[], sort: Sort) {
 
 const countText = (n: number) => `${n} ${plural(n, "книга", "книги", "книг")}`;
 
-type SheetKind = "pub" | "author" | "state" | "sort" | null;
+type SheetKind = "genre" | "pub" | "author" | "state" | "sort" | null;
 
 export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]; genres: Genre[]; weekSlug?: string }) {
   const [f, setF] = useState<Filters>(EMPTY);
@@ -98,16 +101,35 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
     return () => window.removeEventListener("popstate", read);
   }, []);
 
-  const update = (patch: Partial<Filters>) => {
-    setF((prev) => {
-      // any change of filters starts again from the first page
-      const next = { ...prev, page: 1, ...patch };
-      window.history.replaceState(null, "", `${window.location.pathname}${serialize(next)}`);
-      return next;
-    });
-  };
+  // any change of filters starts again from the first page
+  const update = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, page: 1, ...patch }));
 
-  const shown = useMemo(() => sortBooks(books.filter((b) => matches(b, f)), f.sort), [books, f]);
+  // the URL follows the filters after the render (writing history inside a state updater upsets the router)
+  useEffect(() => {
+    if (f === EMPTY) return; // the first render, before the URL has been read
+    const url = `${window.location.pathname}${serialize(f)}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, "", url);
+  }, [f]);
+
+  // the search box looks through every category at once: title and author, typos and wrong keyboard layout forgiven
+  const docs = useMemo<SearchDoc[]>(
+    () => books.map((b) => ({ kind: "book", slug: b.slug, title: b.title, author: b.author, href: `/book/${b.slug}/` })),
+    [books],
+  );
+  const hits = useMemo(() => {
+    if (!f.q.trim()) return null;
+    const rank = new Map<string, number>();
+    search(docs, f.q, books.length).forEach((d, i) => rank.set(d.slug, i));
+    return rank;
+  }, [docs, f.q, books.length]);
+  const pool = useMemo(() => (hits ? books.filter((b) => hits.has(b.slug)) : books), [books, hits]);
+
+  const shown = useMemo(() => {
+    const list = pool.filter((b) => matches(b, f));
+    // a search keeps the best matches on top unless the visitor picked a sort of their own
+    if (hits && f.sort === "default") return [...list].sort((a, b) => hits.get(a.slug)! - hits.get(b.slug)!);
+    return sortBooks(list, f.sort);
+  }, [pool, hits, f]);
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   const page = Math.min(f.page, pages);
   const onPage = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -119,7 +141,7 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
     if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - head - 12, behavior: "smooth" });
   };
 
-  const count = (skip: Facet, test: (b: CardBook) => boolean) => books.filter((b) => matches(b, f, skip) && test(b)).length;
+  const count = (skip: Facet, test: (b: CardBook) => boolean) => pool.filter((b) => matches(b, f, skip) && test(b)).length;
 
   const genreChips = genres
     .map((g) => ({ ...g, n: count("genre", (b) => b.genre === g.slug) }))
@@ -135,26 +157,20 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
   );
 
   const stateActive = Number(f.stock) + Number(!!f.cond) + Number(f.rare);
-  const anyFilter = !!f.genre || f.pub.length > 0 || f.author.length > 0 || stateActive > 0;
+  const anyFilter = !!f.q.trim() || !!f.genre || f.pub.length > 0 || f.author.length > 0 || stateActive > 0;
   const pillText = (base: string, sel: string[]) => (sel.length === 1 ? sel[0] : sel.length > 1 ? `${base} · ${sel.length}` : base);
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   return (
     <section className="catalog" aria-label="Каталог книг" ref={top}>
       <div className="wrap">
-        <nav className="chips" aria-label="Разделы">
-          <button className="chip" aria-pressed={!f.genre} onClick={() => update({ genre: "" })}>
-            Все книги
-          </button>
-          {genreChips.map((g) => (
-            <button key={g.slug} className="chip" aria-pressed={f.genre === g.slug} onClick={() => update({ genre: f.genre === g.slug ? "" : g.slug })}>
-              {g.title}<span className="chip-n">{g.n}</span>
-            </button>
-          ))}
-        </nav>
+        <CatalogSearch value={f.q} onChange={(q) => update({ q })} />
 
         <div className="toolbar">
           <div className="filters" role="group" aria-label="Фильтры">
+            <button className="pill pill-cat" data-on={!!f.genre} onClick={() => setOpen("genre")}>
+              <span className="pill-text">{genres.find((g) => g.slug === f.genre)?.title ?? "Категории"}</span><ChevronDownIcon />
+            </button>
             <button className="pill" data-on={f.pub.length > 0} onClick={() => setOpen("pub")}>
               <span className="pill-text">{pillText("Издательство", f.pub)}</span><ChevronDownIcon />
             </button>
@@ -185,12 +201,23 @@ export default function Catalog({ books, genres, weekSlug }: { books: CardBook[]
           </>
         ) : (
           <div className="cat-empty">
-            <p>По этим условиям книг нет.</p>
+            <p>{f.q.trim() ? `По запросу «${f.q.trim()}» книг не нашлось. Проверьте написание или напишите нам: найдём книгу под заказ.` : "По этим условиям книг нет."}</p>
             <button className="btn btn-outline" onClick={() => update({ ...EMPTY, sort: f.sort })}>Сбросить фильтры</button>
           </div>
         )}
       </div>
 
+      {open === "genre" && (
+        <Sheet onClose={() => setOpen(null)} label="Категории" className="sheet-list">
+          <SheetHead title="Категории" onReset={f.genre ? () => update({ genre: "" }) : undefined} />
+          <div className="opt-scroll">
+            <Option radio on={!f.genre} n={count("genre", () => true)} onClick={() => { update({ genre: "" }); setOpen(null); }}>Все книги</Option>
+            {genreChips.map((g) => (
+              <Option key={g.slug} radio on={f.genre === g.slug} n={g.n} onClick={() => { update({ genre: g.slug }); setOpen(null); }}>{g.title}</Option>
+            ))}
+          </div>
+        </Sheet>
+      )}
       {open === "pub" && (
         <OptionsSheet
           title="Издательство" total={shown.length} onClose={() => setOpen(null)}
@@ -305,5 +332,22 @@ function OptionsSheet({ title, options, onPick, onClose, onReset, total, searcha
       </div>
       <SheetFoot total={total} onClose={onClose} />
     </Sheet>
+  );
+}
+
+/** The catalog's own search box: always in view above the filters, filters the grid as you type. */
+function CatalogSearch({ value, onChange }: { value: string; onChange: (q: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <form className="cat-search" role="search" onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }}>
+      <SearchIcon />
+      <input
+        ref={input} type="search" enterKeyHint="search" value={value} maxLength={100}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Найти книгу: название или автор" aria-label="Поиск по каталогу"
+        autoComplete="off" spellCheck={false}
+      />
+      {value && <button type="button" onClick={() => { onChange(""); input.current?.focus(); }} aria-label="Очистить поиск"><CloseIcon /></button>}
+    </form>
   );
 }

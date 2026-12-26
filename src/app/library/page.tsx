@@ -1,3 +1,4 @@
+import HomeButton from "@/components/HomeButton";
 import type { Metadata } from "next";
 import LibraryView from "@/components/LibraryView";
 import { library } from "@/lib/data";
@@ -13,6 +14,7 @@ export default function LibraryPage() {
     <>
       <section className="lib lib-head">
         <div className="wrap">
+          <HomeButton dark />
           <h1 className="section-title">Бесплатная библиотека</h1>
           <p className="lib-intro">Книги, которые можно читать и слушать прямо на сайте. Без регистрации: страница и место остановки запоминаются в вашем браузере.</p>
         </div>
