@@ -40,7 +40,7 @@ export default function PageTransition({ children }: { children: React.ReactNode
       <ViewTransition key={pathname} enter="vt-mark" exit="vt-mark" default="none">
         <span className="vt-mark" aria-hidden="true" />
       </ViewTransition>
-      <div ref={page} className="page">{children}</div>
+      <div ref={page} className="route-view">{children}</div>
     </>
   );
 }

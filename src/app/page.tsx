@@ -27,7 +27,7 @@ export default function HomePage() {
   return (
     <>
       {/* ── Intro: first screen, one huge wordmark; the words rise into place ── */}
-      <section className="hero" aria-labelledby="hero-title" style={{ "--pattern": `url(${asset("pattern-girih.webp")})` } as React.CSSProperties}>
+      <section className="hero" aria-labelledby="hero-title" style={{ "--callig": `url(${asset("hero-callig.webp")})` } as React.CSSProperties}>
         <div className="hero-main">
           <div className="hero-name">
             <p className="hero-eyebrow">Книжный магазин</p>

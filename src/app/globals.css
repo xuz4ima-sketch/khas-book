@@ -623,15 +623,14 @@ main:has(> .lib:last-child) + .footer { border-top: 1px solid rgba(238, 243, 245
   color: var(--on-dark);
   padding: 48px var(--gutter) 96px;
 }
-/* girih pattern cut from the user's reference image, cleaned to even single-weight lines; kept very quiet */
+/* brush calligraphy (user's generated image, cut out onto transparency so it sits on the block's own blue);
+   phone only for now, tucked into the top-right corner, smaller than the screen */
 .hero::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: var(--pattern) center / 614px 531px repeat;
-  opacity: 0.05;
-  -webkit-mask-image: radial-gradient(120% 90% at 50% 45%, #000 30%, rgba(0,0,0,0.5) 100%);
-          mask-image: radial-gradient(120% 90% at 50% 45%, #000 30%, rgba(0,0,0,0.5) 100%);
+  background: var(--callig) right top / 74% auto no-repeat;
+  opacity: 0.85;
 }
-@media (max-width: 899px) { .hero::before { background-size: 430px 372px; } }
+@media (min-width: 900px) { .hero::before { display: none; } }
 .hero-main { position: relative; display: flex; flex-direction: column; align-items: center; }
 .hero-name { position: relative; display: flex; flex-direction: column; }
 .hero-eyebrow, .hero-sub {
