@@ -1,19 +1,29 @@
-# Cloudflare Worker for the KHAS BOOK notification bot. Setup: see bot/README.md
+# Cloudflare Worker for the KHAS BOOK bot, orders and admin API. Setup: see bot/README.md
 name = "khasbook-bot"
-main = "worker.js"
+main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# check stock.json every 10 minutes
+# every minute: the outgoing message queue and batched edits; stock and new books every 5 minutes (see cron() in src/index.js)
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 [vars]
 SITE_URL = "https://khasbook.ru"
+GITHUB_REPO = "xuz4ima-sketch/khas-book"
+CHANNEL_ID = "@khaasbook1"
+# for local runs: ALLOWED_ORIGINS = "http://localhost:3000"
 
 # id comes from: npx wrangler kv namespace create SUBS
 [[kv_namespaces]]
 binding = "SUBS"
 id = "PASTE_KV_NAMESPACE_ID_HERE"
+
+# id comes from: npx wrangler d1 create khasbook
+[[d1_databases]]
+binding = "DB"
+database_name = "khasbook"
+database_id = "PASTE_D1_DATABASE_ID_HERE"
+migrations_dir = "migrations"
 
 [observability]
 enabled = true

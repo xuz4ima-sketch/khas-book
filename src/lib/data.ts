@@ -60,6 +60,16 @@ export const getGenre = (slug: string) => genres.find((g) => g.slug === slug);
 export const getLibraryItem = (slug: string | null | undefined) =>
   slug ? library.find((l) => l.slug === slug) : undefined;
 
+/** Enabled delivery methods (content/settings.json, switched in the admin panel). */
+export const deliveries = () => settings.deliveries.filter((d) => d.enabled);
+/** «Почта России, СДЭК, пункты Ozon и WB»: the shipping services for short notes, without pickup and courier. */
+export function shippingNames() {
+  const names = deliveries()
+    .filter((d) => d.address && d.id !== "courier")
+    .map((d) => d.label.replace(/,\s*пункт выдачи$/i, ""));
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} и ${names.at(-1)}` : names[0] ?? "";
+}
+
 export const booksByTag = (tag: string) => books.filter((b) => b.tags.includes(tag));
 
 export const genreCounts = () =>

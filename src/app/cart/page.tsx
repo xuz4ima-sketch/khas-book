@@ -10,5 +10,14 @@ export const metadata: Metadata = {
 
 export default function CartPage() {
   const catalog = books.map((b) => ({ slug: b.slug, title: b.title, author: b.author, price: b.price, stock: b.stock }));
-  return <CartView catalog={catalog} whatsapp={settings.whatsapp} siteUrl={settings.siteUrl} />;
+  return (
+    <CartView
+      catalog={catalog}
+      whatsapp={settings.whatsapp}
+      deliveries={settings.deliveries}
+      botApi={settings.botApi}
+      botName={settings.telegramBot}
+      turnstileSiteKey={settings.turnstileSiteKey}
+    />
+  );
 }

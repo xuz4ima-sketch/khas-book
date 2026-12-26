@@ -1640,3 +1640,10 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 .cat-search button svg { width: 18px; height: 18px; }
 @media (min-width: 900px) { .cat-search { height: 54px; margin-top: 22px; max-width: 760px; } }
 .cat-search + .toolbar { margin-top: 10px; }
+
+/* checkout: an odd last delivery option takes the whole row; the invisible captcha box */
+.seg-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.form-note-left { text-align: left; margin-top: -4px; }
+.captcha:empty { display: none; }
+.order-form .btn[disabled] { opacity: 0.7; cursor: progress; }
+.footer-social .footer-news { grid-column: 1 / -1; }
