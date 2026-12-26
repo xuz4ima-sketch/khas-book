@@ -38,3 +38,21 @@ for (const name of readdirSync(src)) {
   made++;
 }
 if (made) console.log(`cover thumbs: ${made} made${sharp ? "" : " (copied: sharp is missing)"}`);
+
+// JPEG copies for the link preview (og:image of a book page): WhatsApp does not show a WebP picture under
+// a link. Made on every build from the 600px cover, not committed (public/covers/og/ is in .gitignore),
+// so a cover changed or deleted in the admin panel never leaves a stale preview behind.
+if (sharp) {
+  const og = join(src, "og");
+  mkdirSync(og, { recursive: true });
+  let jpg = 0;
+  for (const name of readdirSync(src)) {
+    if (!/\.webp$/i.test(name)) continue;
+    const from = join(src, name);
+    const to = join(og, name.replace(/\.webp$/i, ".jpg"));
+    if (existsSync(to) && statSync(to).mtimeMs >= statSync(from).mtimeMs) continue;
+    await sharp(from).flatten({ background: "#ffffff" }).jpeg({ quality: 84, mozjpeg: true }).toFile(to);
+    jpg++;
+  }
+  if (jpg) console.log(`cover previews: ${jpg} JPEG made`);
+}

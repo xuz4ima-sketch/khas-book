@@ -5,6 +5,7 @@ out
 next-env.d.ts
 .playwright-mcp
 public/pdfjs
+public/covers/og
 
 # secrets
 .env

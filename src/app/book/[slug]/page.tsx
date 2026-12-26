@@ -9,7 +9,13 @@ import { ListenIcon, ReadIcon } from "@/components/Icons";
 import { authorsOf, books, getBook, getGenre, getLibraryItem, gradeLabel, settings, shippingNames, similarBooks, stockState } from "@/lib/data";
 import { toCard } from "@/components/BookCard";
 import { plural, rub } from "@/lib/format";
-import { coverSrc } from "@/lib/asset";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { asset, coverSrc } from "@/lib/asset";
+
+/** The cover for the card under a shared link: the JPEG copy made at build (WhatsApp skips WebP), else the WebP. */
+const ogCover = (slug: string) =>
+  existsSync(join(process.cwd(), "public", "covers", "og", `${slug}.jpg`)) ? asset(`covers/og/${slug}.jpg`) : coverSrc(slug);
 
 export const dynamicParams = false;
 export const generateStaticParams = () => books.map((b) => ({ slug: b.slug }));
@@ -25,7 +31,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: `/book/${b.slug}/` },
-    openGraph: { title, description, images: [{ url: coverSrc(b.slug), width: 600, height: 850 }] },
+    openGraph: { title, description, images: [{ url: ogCover(b.slug), width: 600, height: 850 }] },
   };
 }
 
