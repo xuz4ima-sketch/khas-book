@@ -27,7 +27,7 @@
    ```
    npx wrangler d1 migrations apply khasbook --remote
    ```
-5. **Адрес сайта.** В `wrangler.toml` поле `SITE_URL` = адрес сайта без `/` в конце. Пока нет домена, это `https://xuz4ima-sketch.github.io/khas-book`. С этого адреса Worker и принимает запросы корзины и админки.
+5. **Адрес сайта.** В `wrangler.toml` поле `SITE_URL` = адрес сайта без `/` в конце. Пока нет домена, это `https://khasbook.vercel.app` (Vercel собирает сайт сам при каждом коммите в main; старая копия на GitHub Pages разрешена через `ALLOWED_ORIGINS`). С этого адреса Worker и принимает запросы корзины и админки.
 6. **Токен GitHub** (чтобы админка и бот сохраняли изменения). github.com → Settings → Developer settings → Fine-grained tokens → Generate:
    - Repository access: **Only select repositories** → `khas-book`;
    - Permissions → Repository → **Contents: Read and write** (больше ничего);

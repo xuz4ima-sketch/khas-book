@@ -8,11 +8,11 @@ compatibility_date = "2026-12-01"
 crons = ["* * * * *"]
 
 [vars]
-SITE_URL = "https://xuz4ima-sketch.github.io/khas-book"
+SITE_URL = "https://khasbook.vercel.app"
 GITHUB_REPO = "xuz4ima-sketch/khas-book"
 CHANNEL_ID = "@khaasbook1"
 # other addresses of the same site (comma-separated); for local runs add "http://localhost:3000"
-ALLOWED_ORIGINS = "https://khasbook.vercel.app"
+ALLOWED_ORIGINS = "https://xuz4ima-sketch.github.io"
 
 # stock snapshot and the deploy list (subscriptions moved to D1 in migration 0002)
 # id comes from: npx wrangler kv namespace create SUBS
