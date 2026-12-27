@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { settings } from "@/lib/data";
 import { tgNewsLink, waLink } from "@/lib/links";
+import InstallButton from "./InstallButton";
 import { TelegramIcon, WhatsAppIcon } from "./Icons";
 
 /* compact: two short link columns side by side even on a phone, and the messengers on the right */
@@ -38,6 +39,7 @@ export default function Footer() {
             <a className="btn btn-glass footer-msg" href={settings.telegramChannel} target="_blank" rel="noopener"><TelegramIcon />Telegram-канал</a>
             <a className="btn btn-light footer-msg" href={waLink("Ассаляму алейкум!")} target="_blank" rel="noopener"><WhatsAppIcon />Чат WhatsApp</a>
             <a className="btn btn-glass footer-msg footer-news" href={tgNewsLink()} target="_blank" rel="noopener"><TelegramIcon />Новинки в Telegram</a>
+            <InstallButton className="btn btn-glass footer-msg footer-app" />
           </div>
         </div>
         <div className="footer-bottom">

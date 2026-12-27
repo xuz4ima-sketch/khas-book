@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
+import InstallButton from "./InstallButton";
 import SearchOverlay from "./SearchOverlay";
 import { CartIcon, CloseIcon, DotsGridIcon, HeartIcon, SearchIcon, TelegramIcon, WhatsAppIcon } from "./Icons";
 import { cart, favorites } from "@/lib/store";
@@ -164,6 +165,7 @@ export default function Header({ docs }: { docs: SearchDoc[] }) {
             <a className="btn btn-light" href={waLink("Ассаляму алейкум!")} target="_blank" rel="noopener"><WhatsAppIcon /> WhatsApp</a>
             <a className="btn btn-glass" href={settings.telegramChannel} target="_blank" rel="noopener"><TelegramIcon /> Telegram</a>
             <a className="btn btn-glass" href={tgNewsLink()} target="_blank" rel="noopener"><TelegramIcon /> Новинки</a>
+            <InstallButton className="btn btn-glass" />
             <span className="nav-note">{settings.tagline} · исламская литература</span>
           </div>
         </div>

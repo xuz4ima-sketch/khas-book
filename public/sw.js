@@ -10,6 +10,11 @@ const PAGES = `pages-${VERSION}`;
 const KEEP = [STATIC, MEDIA, PAGES];
 const LIMIT = { [STATIC]: 400, [MEDIA]: 200, [PAGES]: 400 };
 
+// the installed app has no browser error page to fall back on: say it ourselves
+const OFFLINE = `<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#203d4d"><title>Нет интернета — KHAS BOOK</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;background:#203d4d;color:#eef3f5;font:16px/1.5 system-ui,sans-serif}h1{margin:0;font-size:24px}p{margin:0;color:#a8bcc7}a{margin-top:10px;padding:14px 28px;border-radius:14px;background:#eef3f5;color:#14232c;font-weight:600;text-decoration:none}</style>
+<h1>Нет интернета</h1><p>Эта страница ещё не открывалась на вашем устройстве. Проверьте связь и попробуйте снова.</p><a href="">Обновить</a></html>`;
+
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
@@ -51,6 +56,7 @@ async function networkFirst(event) {
   } catch (err) {
     const hit = await caches.match(event.request, { ignoreVary: true });
     if (hit) return hit;
+    if (event.request.mode === "navigate") return new Response(OFFLINE, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
     throw err;
   }
 }

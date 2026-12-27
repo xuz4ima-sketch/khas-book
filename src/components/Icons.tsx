@@ -73,3 +73,4 @@ export const ChevronRightIcon = (p: P) => (<svg {...base} {...p}><path d="m9.5 6
 export const TruckIcon = (p: P) => (<svg {...base} {...p}><path d="M3 6.5h10.5v9.5H3zM13.5 10h4l3 3.2V16h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>);
 export const CardIcon = (p: P) => (<svg {...base} {...p}><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 14.5h4" /></svg>);
 export const HomeIcon = (p: P) => (<svg {...base} {...p}><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" /></svg>);
+export const InstallIcon = (p: P) => (<svg {...base} {...p}><rect x="6" y="2.8" width="12" height="18.4" rx="2.6" /><path d="M12 7v7M9.2 11.4 12 14.2l2.8-2.8M10.5 18h3" /></svg>);

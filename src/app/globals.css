@@ -1652,3 +1652,13 @@ body.has-mini .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 .captcha:empty { display: none; }
 .order-form .btn[disabled] { opacity: 0.7; cursor: progress; }
 .footer-social .footer-news { grid-column: 1 / -1; }
+
+/* install on the home screen: the sheet with the steps opens above the full-screen menu */
+.footer-social .footer-app { grid-column: 1 / -1; }
+.install-layer .sheet-backdrop { z-index: 75; }
+.install-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+.install-steps li { counter-increment: step; position: relative; padding-left: 42px; min-height: 28px; line-height: 1.5; }
+.install-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700;
+}

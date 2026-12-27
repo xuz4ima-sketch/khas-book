@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(settings.siteUrl),
   title: { default: "KHAS BOOK — исламские книги и бесплатная библиотека", template: "%s — KHAS BOOK" },
   description: "Магазин исламских книг с доставкой по России: акыда, хадисы, тафсир, фикх, редкие издания. Бесплатная библиотека: читать PDF и слушать аудиокниги онлайн.",
+  // added to the home screen the site opens as an app (see manifest.webmanifest/route.ts, InstallButton)
+  manifest: asset("manifest.webmanifest"),
+  appleWebApp: { capable: true, title: "KHAS BOOK", statusBarStyle: "default" },
   // the card under a link sent in WhatsApp / Telegram / VK; book pages put their own cover there instead
   openGraph: {
     type: "website", locale: "ru_RU", siteName: "KHAS BOOK",
@@ -56,7 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       style={{ viewTransitionName: "root" }}
       className={`${oswald.variable} ${montserrat.variable} ${unbounded.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__install=e;dispatchEvent(new Event('khas:install'))})" }} />
       </head>
       <body>
         <a href="#main" className="sr-only">Перейти к содержанию</a>
