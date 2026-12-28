@@ -9,7 +9,9 @@
 import {
   ORDER_NUMBER_RE, cleanCustomer, orderNumber, sanitizeLines, totals, validateCustomer,
 } from "../../src/lib/order.ts";
-import { UserError, esc, rub, books as nBooks, randomToken, safeEqual, sha256, waDigits, CHAT_RE } from "./util.js";
+import { UserError, allow, clientKey, esc, plain, rub, books as nBooks, randomToken, safeEqual, waDigits, CHAT_RE } from "./util.js";
+
+export { allow };
 import { send, edit } from "./telegram.js";
 import { loadBooks } from "./catalog.js";
 import { githubReady, updateJson } from "./github.js";
@@ -29,7 +31,7 @@ export async function createOrder(env, request) {
 
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   if (env.TURNSTILE_SECRET && !(await turnstileOk(env, body.turnstile, ip))) return json({ error: "captcha" }, 403);
-  const ipKey = `ip:${(await sha256(`${env.WEBHOOK_SECRET}:${ip}`)).slice(0, 24)}`;
+  const ipKey = await clientKey(env, request, "ip");
   if (!(await allow(env, ipKey, 6, 10 * 60_000)) || !(await allow(env, "all", 300, 86_400_000))) return json({ error: "rate" }, 429);
 
   const ctx = await loadBooks(env);
@@ -84,17 +86,6 @@ async function turnstileOk(env, response, ip) {
   } catch { return false; }
 }
 
-/** Fixed-window counter in D1: at most `max` hits per `windowMs`. */
-export async function allow(env, key, max, windowMs) {
-  const t = Date.now();
-  const row = await env.DB.prepare(
-    `INSERT INTO rate (key, n, reset) VALUES (?1, 1, ?2)
-     ON CONFLICT(key) DO UPDATE SET n = CASE WHEN reset < ?3 THEN 1 ELSE n + 1 END, reset = CASE WHEN reset < ?3 THEN ?2 ELSE reset END
-     RETURNING n`,
-  ).bind(key, t + windowMs, t).first();
-  return (row?.n ?? 1) <= max;
-}
-
 /* ───────────────────────── reading ───────────────────────── */
 
 export async function getOrder(env, number) {
@@ -137,9 +128,9 @@ export function ownerCard(o, note = "") {
   lines.push(`<b>Итого: ${rub(o.sum)}</b>${o.unpriced ? ` + ${o.unpriced} шт. по запросу` : ""} · ${nBooks(o.count)}`);
   if (o.client_sum != null && o.client_sum !== o.sum) lines.push(`Покупателю на сайте показали ${rub(o.client_sum)}: цены пересчитаны по каталогу.`);
   lines.push("", `<b>Доставка:</b> ${esc(o.delivery_label)}`);
-  if (o.name || o.phone) lines.push(`<b>Получатель:</b> ${esc(o.name ?? "")}, ${esc(o.phone ?? "")}`);
-  if (o.address) lines.push(esc(o.address));
-  if (o.comment) lines.push("", `<b>Комментарий:</b> ${esc(o.comment)}`);
+  if (o.name || o.phone) lines.push(`<b>Получатель:</b> ${plain(o.name ?? "")}, ${esc(o.phone ?? "")}`);
+  if (o.address) lines.push(plain(o.address));
+  if (o.comment) lines.push("", `<b>Комментарий:</b> ${plain(o.comment)}`);
   if (o.track) lines.push("", `<b>Трек-номер:</b> <code>${esc(o.track)}</code>`);
   if (o.customer_chat) lines.push("", "Покупатель следит за заказом в Telegram: статусы уходят ему сами.");
   if (note) lines.push("", note);

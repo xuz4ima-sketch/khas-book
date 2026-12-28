@@ -36,19 +36,21 @@ for (const dir of segDirs.sort((a, b) => b.length - a.length)) {
 }
 
 /* 2 ── CSP meta with script hashes */
-const METRIKA = "https://mc.yandex.ru";
-// the bot Worker (orders, the admin panel) and the invisible captcha, only when they are set up
+// the bot Worker (orders, the admin panel), the invisible captcha and Metrika, only when they are set up:
+// every allowed host is a place a script could come from, so none is allowed «just in case»
 const settings = JSON.parse(readFileSync(join(process.cwd(), "content", "settings.json"), "utf8"));
+const METRIKA = /^\d{5,12}$/.test(String(settings.metrikaId ?? "")) ? "https://mc.yandex.ru" : "";
+const YASTATIC = METRIKA ? "https://yastatic.net" : "";
 let BOT = "";
 try { if (settings.botApi) BOT = new URL(settings.botApi).origin; } catch { console.warn("postbuild: settings.botApi is not a URL"); }
 const CAPTCHA = settings.turnstileSiteKey ? "https://challenges.cloudflare.com" : "";
 const policy = (hashes) => [
   "default-src 'self'",
-  `script-src 'self' ${hashes.join(" ")} 'wasm-unsafe-eval' ${METRIKA} https://yastatic.net ${CAPTCHA}`.trim(),
+  `script-src 'self' ${[...hashes, "'wasm-unsafe-eval'", METRIKA, YASTATIC, CAPTCHA].filter(Boolean).join(" ")}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${METRIKA}`,
+  `img-src 'self' data: blob: ${METRIKA}`.trim(),
   "font-src 'self' data:",
-  `connect-src 'self' ${METRIKA} ${BOT}`.trim(),
+  `connect-src 'self' ${[METRIKA, BOT].filter(Boolean).join(" ")}`.trim(),
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   CAPTCHA ? `frame-src ${CAPTCHA}` : "frame-src 'none'",

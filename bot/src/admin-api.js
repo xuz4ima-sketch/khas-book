@@ -6,9 +6,9 @@ import { checkSession, createPair, exchange, logoutAll, pairCheck } from "./auth
 import { githubReady, readJson, commit } from "./github.js";
 import { allow, json, listOrders, orderAction, publicOrder, refreshCard, salesSummary } from "./orders.js";
 import { waitingCounts } from "./subs.js";
-import { downloadFile } from "./telegram.js";
+import { downloadFile, send } from "./telegram.js";
 import { validateBook, validateGenres, validateHome, validateLibrary, validateSettings, validateUploads } from "./validate.js";
-import { UserError } from "./util.js";
+import { UserError, clientKey, esc } from "./util.js";
 
 const MAX_BODY = 34 * 1024 * 1024; // uploads come as base64: 24 MB of files
 const FILES = { books: "content/books.json", genres: "content/genres.json", library: "content/library.json", home: "content/home.json", settings: "content/settings.json" };
@@ -16,17 +16,16 @@ const FILES = { books: "content/books.json", genres: "content/genres.json", libr
 export async function adminApi(env, request, path) {
   if (path === "/api/admin/login" && request.method === "POST") {
     const body = await readBody(request, 4096);
-    const session = await exchange(env, body?.token);
+    const session = await exchange(env, body?.token, request);
     return session ? json({ ok: true, session }) : json({ error: "Ссылка для входа устарела. Напишите боту /admin и откройте новую." }, 401);
   }
   // the home screen app: a pair to confirm in the bot, then its session (see auth.js)
   if (path === "/api/admin/pair" && request.method === "POST") {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "?";
-    if (!(await allow(env, `pair:${ip}`, 20, 10 * 60_000))) return json({ error: "Слишком много попыток, подождите несколько минут" }, 429);
-    return json({ ok: true, ...(await createPair(env)) });
+    if (!(await allow(env, await clientKey(env, request, "pair"), 20, 10 * 60_000))) return json({ error: "Слишком много попыток, подождите несколько минут" }, 429);
+    return json({ ok: true, ...(await createPair(env, request)) });
   }
   if (path === "/api/admin/pair/check" && request.method === "POST") {
-    const r = await pairCheck(env, (await readBody(request, 4096))?.secret);
+    const r = await pairCheck(env, (await readBody(request, 4096))?.secret, request);
     return r ? json({ ok: true, ...r }) : json({ error: "Код для входа устарел, нажмите «Войти через Telegram» ещё раз", expired: true }, 410);
   }
   if (!(await checkSession(env, request))) return json({ error: "Войдите заново: нажмите «Войти через Telegram»" }, 401);
@@ -205,16 +204,27 @@ async function saveFile(env, body) {
   if (!["genres", "library", "home", "settings"].includes(file)) throw new UserError("Неизвестный раздел");
   const uploads = validateUploads(body.uploads);
   const names = { genres: "жанры", library: "библиотека", home: "витрина", settings: "настройки" };
+  let moved = [];
   const r = await commit(env, `Админка: ${names[file]}`, async (read) => {
     let data;
     if (file === "genres") data = validateGenres(body.data, await read(FILES.books));
     if (file === "library") data = validateLibrary(body.data, await read(FILES.genres));
     if (file === "home") data = validateHome(body.data, await read(FILES.home), await read(FILES.books));
-    if (file === "settings") data = validateSettings(body.data, await read(FILES.settings));
+    if (file === "settings") {
+      const cur = await read(FILES.settings);
+      data = validateSettings(body.data, cur);
+      moved = SENSITIVE.filter(([k]) => String(cur?.[k] ?? "") !== String(data[k] ?? "")).map(([k, name]) => `${name}: ${esc(String(data[k] || "—"))}`);
+    }
     return { files: [{ path: FILES[file], json: data }, ...uploads] };
   });
+  // where the orders and the customers go: a change is told to the owner, so a stolen session cannot do it unseen
+  if (r.ok && moved.length && env.OWNER_CHAT_ID) {
+    await send(env, env.OWNER_CHAT_ID, `<b>В настройках сайта изменено</b>\n${moved.join("\n")}\n\nЕсли это были не вы — нажмите /logout и верните прежнее в админке.`).catch(() => {});
+  }
   return done(r);
 }
+
+const SENSITIVE = [["whatsapp", "WhatsApp для заказов"], ["telegramChannel", "Telegram-канал"], ["telegramBot", "Бот"], ["email", "Почта"]];
 
 function commitMessage(ops) {
   const up = ops.filter((o) => o?.op === "upsert");

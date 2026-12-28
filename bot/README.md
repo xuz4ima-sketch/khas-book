@@ -32,7 +32,7 @@
    - Repository access: **Only select repositories** → `khas-book`;
    - Permissions → Repository → **Contents: Read and write** (больше ничего);
    - срок действия: год, потом выпустить новый.
-7. **Защита корзины от ботов (по желанию).** dash.cloudflare.com → Turnstile → Add widget, домен сайта, режим Invisible или Managed. Site key вписать в `content/settings.json` → `turnstileSiteKey`, secret key — секретом на шаге 8. Без Turnstile заказы тоже работают, остаётся ограничение по числу заказов с одного адреса.
+7. **Защита корзины от ботов (очень желательно).** Без неё скрипт с разных адресов может засыпать владельца поддельными заказами или выбрать дневной лимит в 300 заказов, и настоящие покупатели сутки не смогут заказать. dash.cloudflare.com → Turnstile → Add widget, домен сайта, режим Invisible или Managed. Site key вписать в `content/settings.json` → `turnstileSiteKey`, secret key — секретом на шаге 8. Без Turnstile заказы тоже работают, остаётся ограничение: 6 заказов за 10 минут с одного адреса (IPv6 — с одной сети /64).
 8. **Секреты.** Вводятся в консоли и в репозиторий не попадают:
    ```
    npx wrangler secret put BOT_TOKEN          # токен от BotFather

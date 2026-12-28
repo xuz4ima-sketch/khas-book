@@ -12,7 +12,7 @@
  * An arrived subscription is armed. The message goes in the minute's run once the site shows the book in
  * stock (a minute or so after saving: the site build), so «Заказать» opens a page where it can be ordered.
  */
-import { SLUG_RE, esc, rub, plural, people, isOwner, siteButton } from "./util.js";
+import { SLUG_RE, DAY, allow, esc, rub, plural, people, isOwner, siteButton } from "./util.js";
 import { send, tg, answer } from "./telegram.js";
 import { loadStock } from "./catalog.js";
 import { enqueue, message } from "./outbox.js";
@@ -46,7 +46,7 @@ export async function subscribe(env, chat, slug) {
     await send(env, chat, `Готово! Сообщим, как только появится\n${head}${foot}`);
   }
 
-  if (!already && env.OWNER_CHAT_ID && !isOwner(env, chat)) {
+  if (!already && env.OWNER_CHAT_ID && !isOwner(env, chat) && (await allow(env, `note:${chat}`, 10, DAY))) {
     const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM subs WHERE slug = ?").bind(slug).first())?.n ?? 0;
     await send(env, env.OWNER_CHAT_ID, `Новый запрос${restock ? " о следующем поступлении" : ""} на книгу <b>«${esc(book.title)}»</b>\nЖдут: ${people(waiting)}`);
   }

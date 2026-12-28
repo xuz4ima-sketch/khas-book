@@ -6,6 +6,52 @@ export const now = () => Date.now();
 export const DAY = 86_400_000;
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Text a stranger wrote (an order's name, address, comment; a «Ищу книгу» request), escaped and with its links
+ * made dead: Telegram turns «t.me/…» or «site.com» into a link even in an HTML message, and a link to the bot's
+ * login inside the shop's own order card is a ready phishing bait. An invisible word joiner after the dot breaks it.
+ */
+export const plain = (s) => esc(s).replace(/([a-z0-9-])\.(?=[a-z]{2}|рф)/gi, "$1.\u2060").replace(/:\/\//g, ":\u2060//");
+
+/**
+ * Who is asking, for rate limits: the IP, hashed with a secret (no plain addresses are stored). An IPv6 address
+ * counts by its /64 network: one home or one server owns all 2^64 addresses of it and could take a new one per request.
+ */
+export async function clientKey(env, request, prefix) {
+  let ip = request.headers.get("CF-Connecting-IP") || "local";
+  if (ip.includes(":")) {
+    const [head, tail = ""] = ip.toLowerCase().split("::");
+    const left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
+    const full = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+    ip = `${full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+  }
+  return `${prefix}:${(await sha256(`${env.WEBHOOK_SECRET}:${ip}`)).slice(0, 24)}`;
+}
+
+/** Fixed-window counter in D1: at most `max` hits per `windowMs`. */
+export async function allow(env, key, max, windowMs) {
+  const t = Date.now();
+  const row = await env.DB.prepare(
+    `INSERT INTO rate (key, n, reset) VALUES (?1, 1, ?2)
+     ON CONFLICT(key) DO UPDATE SET n = CASE WHEN reset < ?3 THEN 1 ELSE n + 1 END, reset = CASE WHEN reset < ?3 THEN ?2 ELSE reset END
+     RETURNING n`,
+  ).bind(key, t + windowMs, t).first();
+  return (row?.n ?? 1) <= max;
+}
+
+/** The device and the place of a request, for the owner to recognise a login: «iPhone · Safari, Москва, RU». */
+export function deviceInfo(request) {
+  const ua = String(request.headers.get("User-Agent") ?? "");
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
+    : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /YaBrowser/.test(ua) ? "Яндекс Браузер" : /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera"
+    : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  const cf = request.cf ?? {};
+  const place = [cf.city, cf.country].filter((x) => typeof x === "string" && x).join(", ");
+  const device = [os, browser].filter(Boolean).join(" · ") || (ua ? "неизвестное устройство" : "без браузера (скрипт)");
+  return { device: device.slice(0, 60), place: place.slice(0, 60) };
+}
 export const rub = (n) => `${new Intl.NumberFormat("ru-RU").format(n)} ₽`;
 export function plural(n, one, few, many) {
   const m10 = n % 10, m100 = n % 100;

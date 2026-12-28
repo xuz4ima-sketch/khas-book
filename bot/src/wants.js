@@ -12,12 +12,12 @@
  * the request first: POST /api/want → a one-time token → t.me/<bot>?start=w_<token> links it to the chat.
  */
 import { search, normalize } from "../../src/lib/search.ts";
-import { CHAT_RE, DAY, esc, rub, people, isOwner, randomToken, sha256, siteUrl } from "./util.js";
+import { CHAT_RE, DAY, allow, clientKey, esc, plain, rub, people, isOwner, randomToken, siteUrl } from "./util.js";
 import { send, answer, tg } from "./telegram.js";
 import { loadStock } from "./catalog.js";
 import { enqueue, message } from "./outbox.js";
 import { setState, takeState } from "./states.js";
-import { allow, json } from "./orders.js";
+import { json } from "./orders.js";
 import { listSubs } from "./subs.js";
 
 const MAX_WANTS = 20;
@@ -105,8 +105,9 @@ async function confirmWant(env, chat, q, isNew) {
   if (found.length) lines.push("", "Похожие книги есть на сайте уже сейчас:");
   lines.push("", "Ваши запросы: /list · отписаться от всего: /stop");
   await send(env, chat, lines.join("\n"), { reply_markup: { inline_keyboard: found.map(bookKey(env)) } });
-  if (isNew && env.OWNER_CHAT_ID && !isOwner(env, chat)) {
-    await send(env, env.OWNER_CHAT_ID, `Покупатель ищет книгу: <b>«${esc(q)}»</b>\nКак только такая появится на сайте, бот сообщит ему сам.`);
+  // one person cannot flood the owner's chat: at most 10 such notes a day from one account
+  if (isNew && env.OWNER_CHAT_ID && !isOwner(env, chat) && (await allow(env, `note:${chat}`, 10, DAY))) {
+    await send(env, env.OWNER_CHAT_ID, `Покупатель ищет книгу: <b>«${plain(q)}»</b>\nКак только такая появится на сайте, бот сообщит ему сам.`);
   }
 }
 
@@ -146,8 +147,7 @@ export async function createSiteWant(env, request) {
   try { body = JSON.parse(raw); } catch { return json({ error: "bad_json" }, 400); }
   const q = cleanQuery(body?.query);
   if (!usable(q)) return json({ error: "short" }, 400);
-  const ip = request.headers.get("CF-Connecting-IP") || "local";
-  const ipKey = `want:${(await sha256(`${env.WEBHOOK_SECRET}:${ip}`)).slice(0, 24)}`;
+  const ipKey = await clientKey(env, request, "want");
   if (!(await allow(env, ipKey, 10, 3600_000)) || !(await allow(env, "want:all", 500, DAY))) return json({ error: "rate" }, 429);
   const token = randomToken(12);
   await env.DB.prepare("INSERT INTO wants (chat, token, query, created) VALUES (NULL, ?, ?, ?)").bind(token, q, Date.now()).run();

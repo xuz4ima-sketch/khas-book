@@ -137,7 +137,8 @@ export function validateHome(h, current, books) {
     shelves: shelves.slice(0, 10).map((s) => ({
       title: text(s?.title, 60, "Название полки", { required: true }),
       tag: TAGS.includes(s?.tag) ? s.tag : fail("Неверная метка полки"),
-      href: typeof s?.href === "string" && /^\/[\w/?=&.-]{0,100}$/.test(s.href) ? s.href : fail("Неверная ссылка полки"),
+      // a path of this site only: «//other.site» would be a link to another site
+      href: typeof s?.href === "string" && /^\/(?![/\\])[\w/?=&.-]{0,100}$/.test(s.href) && !s.href.includes("//") ? s.href : fail("Неверная ссылка полки"),
     })),
   };
 }

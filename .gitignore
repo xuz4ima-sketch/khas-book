@@ -7,6 +7,9 @@ next-env.d.ts
 public/pdfjs
 public/covers/og
 
+# local state of wrangler (a local copy of the database with orders may live there)
+.wrangler
+
 # secrets
 .env
 .env.*

@@ -50,6 +50,8 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { status: cors ? 204 : 403, headers: cors ?? {} });
       if (!cors) return json({ error: "origin" }, 403);
       if (!env.DB) return json({ error: "Сервер не настроен" }, 503, cors);
+      // a public form never sends much: refuse a huge body before reading it into memory
+      if (!url.pathname.startsWith("/api/admin/") && Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return json({ error: "too_large" }, 413, cors);
       let res;
       try {
         if (url.pathname.startsWith("/api/admin/")) res = await adminApi(env, request, url.pathname);

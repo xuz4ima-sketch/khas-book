@@ -275,11 +275,15 @@ export async function adminLink(env, chat) {
 
 /** /start a_<code>: the admin app asks to log in; the owner checks the code against the screen and taps «Войти». */
 export async function pairPrompt(env, chat, code) {
-  if (!PAIR_RE.test(code) || !(await pairWaiting(env, code))) return send(env, chat, "Код для входа устарел. Нажмите «Войти через Telegram» в админке ещё раз.");
+  const who = PAIR_RE.test(code) ? await pairWaiting(env, code) : null;
+  if (!who) return send(env, chat, "Код для входа устарел. Нажмите «Войти через Telegram» в админке ещё раз.");
   return send(env, chat, [
     "<b>Вход в админку</b>",
     `Код на экране: <b>${code.slice(0, 4)} ${code.slice(4)}</b>`,
-    "Нажмите «Войти», только если сейчас входите вы сами.",
+    `Устройство: ${esc(who.device || "неизвестно")}${who.place ? `, ${esc(who.place)}` : ""} · запрос в ${who.at} МСК`,
+    "",
+    "Нажмите «Войти», только если сейчас вы сами нажали «Войти через Telegram» в админке и код совпадает с экраном.",
+    "<b>Если эту ссылку вам кто-то прислал — это мошенники: нажмите «Это не я».</b>",
   ].join("\n"), {
     reply_markup: { inline_keyboard: [[{ text: "Войти", callback_data: `a:y:${code}` }, { text: "Это не я", callback_data: `a:n:${code}` }]] },
   });

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker, { cron as runCron } from "./src/index.js";
 import { parseCaption } from "./src/owner.js";
-import { formatJson, slugify } from "./src/util.js";
+import { formatJson, slugify, plain, clientKey } from "./src/util.js";
 
 /* ───────────── fakes ───────────── */
 
@@ -1113,6 +1113,85 @@ await test("сайт недоступен — бот отвечает вежли
   await hook(e, msg(20, "/start n_rare-book"));
   globalThis.fetch = realFetch;
   assert.match(last(20), /недоступен/);
+});
+
+/* ═════════════ the audit of 28.12: lures, floods, a stolen session ═════════════ */
+console.log("\nАудит безопасности");
+
+await test("ссылка в заказе от покупателя в карточке владельца не кликается (приманка на вход)", async () => {
+  const e = ghEnv();
+  await order(e, undefined, customer({ comment: "Срочно подтвердите: t.me/khasbook_admin_bot?start=a_abcdefgh и https://evil.example/x", name: "Ахмад evil.ru" }));
+  const t = last(100);
+  assert.ok(!/t\.me\//.test(t) && !/evil\.example/.test(t) && !/evil\.ru/.test(t) && !/https:\/\//.test(t), t);
+  assert.match(t.replace(/\u2060/g, ""), /t\.me\/khasbook_admin_bot/, "the text itself stays readable");
+  assert.equal(plain("ул. Ленина, д. 1, г.Уфа"), "ул. Ленина, д. 1, г.Уфа", "a Russian address is untouched");
+});
+
+await test("лимит заказов считает IPv6 по сети /64: смена адреса внутри сети не помогает", async () => {
+  const e = ghEnv();
+  const codes = [];
+  for (let i = 0; i < 8; i++) {
+    const r = await api(e, "/api/order", { method: "POST", body: { items: [{ slug: "in-book", qty: 1 }], customer: customer(), clientSum: 1350 }, headers: { "CF-Connecting-IP": `2001:db8:1:2:${i.toString(16)}::${i + 1}` } });
+    codes.push(r.status);
+  }
+  assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]);
+  const req = (ip) => new Request("https://x.test", { headers: { "CF-Connecting-IP": ip } });
+  assert.equal(await clientKey(e, req("2001:db8::1"), "k"), await clientKey(e, req("2001:0db8:0:0:ffff::2"), "k"));
+  assert.notEqual(await clientKey(e, req("2001:db8:0:1::1"), "k"), await clientKey(e, req("2001:db8::1"), "k"));
+  assert.notEqual(await clientKey(e, req("203.0.113.5"), "k"), await clientKey(e, req("203.0.113.6"), "k"));
+});
+
+await test("огромное тело заказа отбивается до чтения", async () => {
+  const e = ghEnv();
+  const r = await worker.fetch(new Request("https://bot.test/api/order", { method: "POST", headers: { Origin: ORIGIN, "Content-Length": String(50 * 1024 * 1024) }, body: "{}" }), e, ctx);
+  assert.equal(r.status, 413);
+});
+
+await test("вход из приложения: в боте видно устройство и город, предупреждение о чужой ссылке; о входе сообщают", async () => {
+  const e = ghEnv();
+  const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const p = await (await api(e, "/api/admin/pair", { method: "POST", body: {}, headers: { "User-Agent": ua } })).json();
+  await hook(e, msg(100, `/start a_${p.code}`));
+  const prompt = last(100);
+  assert.match(prompt, /iPhone · Safari/);
+  assert.match(prompt, /кто-то прислал — это мошенники/);
+  await hook(e, tap(100, `a:y:${p.code}`));
+  const r = await (await api(e, "/api/admin/pair/check", { method: "POST", body: { secret: p.secret }, headers: { "User-Agent": ua } })).json();
+  assert.ok(r.session);
+  assert.match(last(100), /Новый вход в админку: iPhone · Safari[\s\S]*\/logout/);
+});
+
+await test("вход по ссылке тоже сообщается владельцу", async () => {
+  const e = ghEnv();
+  await login(e);
+  assert.match(last(100), /Новый вход в админку/);
+});
+
+await test("смена WhatsApp в настройках сообщается владельцу (украденная сессия не сделает это тихо)", async () => {
+  const e = ghEnv();
+  const s = await login(e);
+  const save = async (data) => (await (await api(e, "/api/admin/file", { method: "POST", session: s, body: { file: "settings", data } })).json());
+  assert.ok((await save({ whatsapp: "79224865670", deliveries: DELIVERIES })).ok);
+  assert.doesNotMatch(last(100), /изменено/, "the same number: no alarm");
+  assert.ok((await save({ whatsapp: "+7 999 111-22-33", deliveries: DELIVERIES })).ok);
+  assert.match(last(100), /В настройках сайта изменено[\s\S]*WhatsApp для заказов: 79991112233/);
+});
+
+await test("полка витрины не ведёт на чужой сайт: //evil и /\\evil не сохраняются", async () => {
+  const e = ghEnv();
+  const s = await login(e);
+  const home = (href) => ({ bookOfWeek: "in-book", showcase: { rare: "rare-book", hit: "in-book", new: "other" }, shelves: [{ title: "Полка", tag: "new", href }] });
+  const save = async (href) => (await (await api(e, "/api/admin/file", { method: "POST", session: s, body: { file: "home", data: home(href) } })).json());
+  for (const bad of ["//evil.test/x", "/\\evil.test", "/a//evil.test", "https://evil.test"]) assert.match((await save(bad)).error ?? "", /Неверная ссылка/, bad);
+  assert.ok((await save("/catalog/?tag=new")).ok);
+});
+
+await test("один аккаунт не заваливает владельца уведомлениями «ищет книгу»", async () => {
+  const e = ghEnv();
+  for (let i = 0; i < 15; i++) await hook(e, msg(777, `/want Книга номер ${"абвгдежзиклмнопрст"[i]}${i}`));
+  const notes = to(100).filter((m) => /Покупатель ищет книгу/.test(m.text)).length;
+  assert.equal(notes, 10);
+  assert.equal(e.DB.rows("SELECT COUNT(*) AS n FROM wants WHERE chat = '777'")[0].n, 15, "the requests themselves are kept");
 });
 
 /* ═════════════ helpers ═════════════ */
