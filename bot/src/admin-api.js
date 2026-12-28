@@ -1,10 +1,10 @@
 /**
- * HTTP API for the admin page (<site>/admin/). Every route but /login needs a session token.
+ * HTTP API for the admin page (<site>/admin/). Every route but /login and /pair needs a session token.
  * Reads come fresh from GitHub, writes are commits (see github.js); orders come from D1.
  */
-import { checkSession, exchange, logoutAll } from "./auth.js";
+import { checkSession, createPair, exchange, logoutAll, pairCheck } from "./auth.js";
 import { githubReady, readJson, commit } from "./github.js";
-import { json, listOrders, orderAction, publicOrder, refreshCard, salesSummary } from "./orders.js";
+import { allow, json, listOrders, orderAction, publicOrder, refreshCard, salesSummary } from "./orders.js";
 import { waitingCounts } from "./subs.js";
 import { downloadFile } from "./telegram.js";
 import { validateBook, validateGenres, validateHome, validateLibrary, validateSettings, validateUploads } from "./validate.js";
@@ -19,7 +19,17 @@ export async function adminApi(env, request, path) {
     const session = await exchange(env, body?.token);
     return session ? json({ ok: true, session }) : json({ error: "Ссылка для входа устарела. Напишите боту /admin и откройте новую." }, 401);
   }
-  if (!(await checkSession(env, request))) return json({ error: "Войдите заново: напишите боту /admin" }, 401);
+  // the home screen app: a pair to confirm in the bot, then its session (see auth.js)
+  if (path === "/api/admin/pair" && request.method === "POST") {
+    const ip = request.headers.get("CF-Connecting-IP") ?? "?";
+    if (!(await allow(env, `pair:${ip}`, 20, 10 * 60_000))) return json({ error: "Слишком много попыток, подождите несколько минут" }, 429);
+    return json({ ok: true, ...(await createPair(env)) });
+  }
+  if (path === "/api/admin/pair/check" && request.method === "POST") {
+    const r = await pairCheck(env, (await readBody(request, 4096))?.secret);
+    return r ? json({ ok: true, ...r }) : json({ error: "Код для входа устарел, нажмите «Войти через Telegram» ещё раз", expired: true }, 410);
+  }
+  if (!(await checkSession(env, request))) return json({ error: "Войдите заново: нажмите «Войти через Telegram»" }, 401);
 
   try {
     if (path === "/api/admin/logout" && request.method === "POST") { await logoutAll(env); return json({ ok: true }); }

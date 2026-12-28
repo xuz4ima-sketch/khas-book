@@ -74,6 +74,13 @@ export class Api {
     const r = await this.call<{ session: string }>("/api/admin/login", { body: { token } });
     this.session = r.session;
   }
+  /** Login from the home screen app: a code to confirm in the bot, then the secret is traded for a session. */
+  pair = () => this.call<{ code: string; secret: string; ttl: number }>("/api/admin/pair", { body: {} });
+  async pairCheck(secret: string) {
+    const r = await this.call<{ wait?: boolean; session?: string }>("/api/admin/pair/check", { body: { secret } });
+    if (r.session) this.session = r.session;
+    return !!r.session;
+  }
   content = () => this.call<Content>("/api/admin/content");
   orders = (status: string) => this.call<{ orders: Order[] }>(`/api/admin/orders?status=${encodeURIComponent(status)}`).then((r) => r.orders);
   orderAction = (number: string, action: "confirm" | "ship" | "cancel", extra: { force?: boolean; track?: string } = {}) =>

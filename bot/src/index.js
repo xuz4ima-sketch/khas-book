@@ -22,7 +22,7 @@ import { adminApi } from "./admin-api.js";
 import { cleanupSessions } from "./auth.js";
 import { drain } from "./outbox.js";
 import { snapshot, detectOffers, newsStart, newsMenu, newsCallback, offerCallback } from "./news.js";
-import { ownerText, ownerPhoto, ownerCallback, ordersList, adminLink, logout, ownerHelp, flushEdits } from "./owner.js";
+import { ownerText, ownerPhoto, ownerCallback, ordersList, adminLink, pairPrompt, logout, ownerHelp, flushEdits } from "./owner.js";
 
 const MAX_BODY = 64 * 1024;
 
@@ -176,6 +176,7 @@ export async function handleUpdate(update, env) {
     if ((arg === "want" || arg.startsWith("w_")) && env.DB) return arg === "want" ? wantCommand(env, chat, "") : linkWant(env, chat, arg);
     if (arg.startsWith("o_") && env.DB) return linkCustomer(env, chat, arg);
     if (arg === "news" && env.DB) return newsStart(env, chat);
+    if (arg.startsWith("a_") && owner && env.DB) return pairPrompt(env, chat, arg.slice(2));
     return send(env, chat, welcomeText(), { reply_markup: siteButton(env, "Открыть каталог", "/catalog/") });
   }
   if (!env.DB) return send(env, chat, helpText(owner));
@@ -214,7 +215,7 @@ async function handleCallback(q, env) {
   // order, book and post keys work only for the owner, wherever the callback came from
   if (env.DB && isOwner(env, chat) && String(q.from?.id ?? chat) === chat) {
     if (/^p:/.test(data)) return offerCallback(env, q, data);
-    if (/^[ob]:/.test(data)) return ownerCallback(env, q, chat, data);
+    if (/^[oba]:/.test(data)) return ownerCallback(env, q, chat, data);
   }
   return answer(env, q.id);
 }

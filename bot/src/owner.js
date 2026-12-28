@@ -3,7 +3,8 @@
  *  • any text = book search → a card with [−] n [+] and «Изменить цену»; edits wait ~15 s in D1 and go
  *    to the site together in one commit (the cron, or «Сохранить сейчас»), so a run of taps is one rebuild;
  *  • a photo with a caption «Название — Автор, 650, 5 шт» = a draft of a new book, finished in the admin panel;
- *  • /orders, the order cards' keys, /admin (a login link), /logout.
+ *  • /orders, the order cards' keys, /admin (a login link), /logout;
+ *  • «Войти» for the admin app on the home screen (/start a_<code>, see auth.js).
  */
 import { search } from "../../src/lib/search.ts";
 import { esc, rub, books as nBooks, siteUrl, shortId } from "./util.js";
@@ -11,7 +12,7 @@ import { send, edit, answer } from "./telegram.js";
 import { loadBooks } from "./catalog.js";
 import { githubReady, updateJson } from "./github.js";
 import { STATUS, getOrder, listOrders, orderAction, ownerCard, refreshCard } from "./orders.js";
-import { createLogin, loginUrl, logoutAll } from "./auth.js";
+import { PAIR_RE, answerPair, createLogin, loginUrl, logoutAll, pairWaiting } from "./auth.js";
 import { setState, takeState } from "./states.js";
 import { createWant } from "./wants.js";
 
@@ -190,6 +191,15 @@ async function ship(env, chat, number, track) {
 export async function ownerCallback(env, q, chat, data) {
   const msgId = q.message?.message_id;
 
+  const a = /^a:([yn]):([2-9a-hjkmnp-z]{8})$/.exec(data);
+  if (a) {
+    const ok = await answerPair(env, a[2], a[1] === "y");
+    await answer(env, q.id, ok ? (a[1] === "y" ? "Вход выполнен" : "Вход отменён") : "Код устарел");
+    return edit(env, chat, msgId, !ok
+      ? "Код устарел. Нажмите «Войти через Telegram» в админке ещё раз."
+      : a[1] === "y" ? "Готово, вход выполнен. Вернитесь в админку — она откроется сама." : "Вход отменён.");
+  }
+
   let m = /^b:([-+vpw]):([a-z0-9-]{1,60})$/.exec(data);
   if (m) {
     const [, act, slug] = m;
@@ -258,8 +268,20 @@ export async function ownerCallback(env, q, chat, data) {
 
 export async function adminLink(env, chat) {
   const token = await createLogin(env);
-  return send(env, chat, "Ссылка для входа в админку. Работает 10 минут и один раз, вход сохранится на 30 дней.", {
+  return send(env, chat, "Ссылка для входа в админку. Работает 10 минут и один раз; потом вход держится, пока вы пользуетесь админкой.", {
     reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: loginUrl(siteUrl(env), token) }]] },
+  });
+}
+
+/** /start a_<code>: the admin app asks to log in; the owner checks the code against the screen and taps «Войти». */
+export async function pairPrompt(env, chat, code) {
+  if (!PAIR_RE.test(code) || !(await pairWaiting(env, code))) return send(env, chat, "Код для входа устарел. Нажмите «Войти через Telegram» в админке ещё раз.");
+  return send(env, chat, [
+    "<b>Вход в админку</b>",
+    `Код на экране: <b>${code.slice(0, 4)} ${code.slice(4)}</b>`,
+    "Нажмите «Войти», только если сейчас входите вы сами.",
+  ].join("\n"), {
+    reply_markup: { inline_keyboard: [[{ text: "Войти", callback_data: `a:y:${code}` }, { text: "Это не я", callback_data: `a:n:${code}` }]] },
   });
 }
 

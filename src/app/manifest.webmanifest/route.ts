@@ -4,8 +4,8 @@ export const dynamic = "force-static";
 
 /**
  * The web app manifest: with it the shop installs on a phone's home screen as an app.
- * A plain route and not app/manifest.ts, so that /admin/ can leave the link out: a home screen icon made
- * there must open the admin panel, not the shop's start page.
+ * A plain route and not app/manifest.ts, so that /admin/ can link its own instead (admin/manifest.webmanifest):
+ * a home screen icon made there must open the admin panel, not the shop's start page.
  */
 export function GET() {
   const icon = (name: string, size: number, purpose: string) => ({ src: asset(`icons/${name}.png`), sizes: `${size}x${size}`, type: "image/png", purpose });

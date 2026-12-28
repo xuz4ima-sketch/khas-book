@@ -607,6 +607,60 @@ await test("вход: просроченная ссылка не пускает,
   assert.equal((await api(e, "/api/admin/summary", { session: s })).status, 401);
 });
 
+await test("вход из приложения на главном экране: код → «Войти» в боте → сессия, один раз", async () => {
+  const e = ghEnv();
+  const p = await (await api(e, "/api/admin/pair", { method: "POST", body: {} })).json();
+  assert.match(p.code, /^[2-9a-hjkmnp-z]{8}$/);
+  const check = () => api(e, "/api/admin/pair/check", { method: "POST", body: { secret: p.secret } });
+  assert.deepEqual(await (await check()).json(), { ok: true, wait: true });
+  await hook(e, msg(100, `/start a_${p.code}`));
+  assert.match(last(100), new RegExp(`${p.code.slice(0, 4)} ${p.code.slice(4)}`), "the code to check against the screen");
+  const [yes] = keys(to(100).at(-1));
+  assert.equal(yes.callback_data, `a:y:${p.code}`);
+  await hook(e, tap(100, yes.callback_data));
+  assert.match(edits(100).at(-1).text, /вход выполнен/);
+  const r = await (await check()).json();
+  assert.ok(r.session);
+  assert.equal((await api(e, "/api/admin/content", { session: r.session })).status, 200);
+  assert.equal((await check()).status, 410, "the secret works once");
+  assert.equal((await api(e, "/api/admin/content", { session: p.secret })).status, 401, "the secret is not a session");
+});
+
+await test("вход из приложения: чужой не подтвердит, «Это не я» и просрочка — отказ", async () => {
+  const e = ghEnv();
+  const p = await (await api(e, "/api/admin/pair", { method: "POST", body: {} })).json();
+  const check = () => api(e, "/api/admin/pair/check", { method: "POST", body: { secret: p.secret } });
+  await hook(e, msg(555, `/start a_${p.code}`));
+  assert.ok(!keys(to(555).at(-1)).some((k) => k.callback_data?.startsWith("a:")), "a stranger gets the welcome");
+  await hook(e, tap(555, `a:y:${p.code}`));
+  assert.deepEqual(await (await check()).json(), { ok: true, wait: true });
+  await hook(e, tap(100, `a:n:${p.code}`));
+  assert.equal((await check()).status, 410);
+  await hook(e, tap(100, `a:y:${p.code}`));
+  assert.match(edits(100).at(-1).text, /устарел/);
+
+  const q = await (await api(e, "/api/admin/pair", { method: "POST", body: {} })).json();
+  e.DB.db.exec("UPDATE sessions SET expires = 1 WHERE kind LIKE 'pair%'");
+  await hook(e, msg(100, `/start a_${q.code}`));
+  assert.match(last(100), /устарел/);
+  assert.equal((await api(e, "/api/admin/pair/check", { method: "POST", body: { secret: q.secret } })).status, 410);
+  assert.equal((await api(e, "/api/admin/pair/check", { method: "POST", body: { secret: "../" } })).status, 410);
+  for (let i = 0; i < 19; i++) await api(e, "/api/admin/pair", { method: "POST", body: {} });
+  assert.equal((await api(e, "/api/admin/pair", { method: "POST", body: {} })).status, 429, "20 codes per 10 minutes");
+});
+
+await test("сессия живёт, пока админкой пользуются: заход продлевает срок", async () => {
+  const e = ghEnv();
+  const s = await login(e);
+  const soon = Date.now() + 86_400_000;
+  e.DB.db.exec(`UPDATE sessions SET expires = ${soon} WHERE kind = 'session'`);
+  assert.equal((await api(e, "/api/admin/summary", { session: s })).status, 200);
+  const exp = e.DB.rows("SELECT expires FROM sessions WHERE kind = 'session'")[0].expires;
+  assert.ok(exp > Date.now() + 80 * 86_400_000, "moved to 90 days from now");
+  e.DB.db.exec("UPDATE sessions SET expires = 1 WHERE kind = 'session'");
+  assert.equal((await api(e, "/api/admin/summary", { session: s })).status, 401, "unused for 90 days: gone");
+});
+
 await test("новая книга с обложкой одним коммитом; плохие файлы и поля — отказ", async () => {
   const e = ghEnv();
   const s = await login(e);

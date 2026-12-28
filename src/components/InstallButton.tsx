@@ -19,11 +19,20 @@ function detect(): Way {
 }
 
 /**
- * «Установить приложение»: the shop on the home screen. Chrome, Edge and the like show their own install
+ * «Установить приложение»: the shop on the home screen (the admin panel uses it too, with its own words). Chrome, Edge and the like show their own install
  * window; an iPhone has none, so there (and in other Android browsers) a sheet tells which buttons to press.
  * Not shown inside the installed app and on computers whose browser cannot install sites.
  */
-export default function InstallButton({ className }: { className: string }) {
+export default function InstallButton({ className, label = "Установить приложение", title = "KHAS BOOK на главном экране", what = "сайт", last }: {
+  className: string;
+  label?: string;
+  /** the sheet's heading */
+  title?: string;
+  /** what to open in Safari / Chrome when the menu item is missing */
+  what?: string;
+  /** one more step after «Добавить» */
+  last?: string;
+}) {
   const [way, setWay] = useState<Way>("");
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -50,19 +59,20 @@ export default function InstallButton({ className }: { className: string }) {
 
   return (
     <>
-      <button type="button" className={className} onClick={click}><InstallIcon /> Установить приложение</button>
+      <button type="button" className={className} onClick={click}><InstallIcon /> {label}</button>
       {open && createPortal(
         <div className="install-layer">
           <Sheet onClose={close} label="Установить приложение">
-            <h2>KHAS BOOK на главном экране</h2>
+            <h2>{title}</h2>
             {way === "ios" ? (
               <>
                 <ol className="install-steps">
                   <li>Нажмите «Поделиться» — квадрат со стрелкой вверх. Если его не видно, сначала нажмите «⋯».</li>
                   <li>Прокрутите список и выберите «На экран „Домой“».</li>
                   <li>Нажмите «Добавить».</li>
+                  {last && <li>{last}</li>}
                 </ol>
-                <p className="sheet-foot">Нет такого пункта? Откройте сайт в Safari: внутри Telegram, WhatsApp и Instagram он может не показываться.</p>
+                <p className="sheet-foot">Нет такого пункта? Откройте {what} в Safari: внутри Telegram, WhatsApp и Instagram он может не показываться.</p>
               </>
             ) : (
               <>
@@ -70,8 +80,9 @@ export default function InstallButton({ className }: { className: string }) {
                   <li>Откройте меню браузера — «⋮» или «☰».</li>
                   <li>Выберите «Установить приложение» или «Добавить на главный экран».</li>
                   <li>Подтвердите установку.</li>
+                  {last && <li>{last}</li>}
                 </ol>
-                <p className="sheet-foot">Нет такого пункта? Откройте сайт в Chrome: внутри Telegram, WhatsApp и Instagram он может не показываться.</p>
+                <p className="sheet-foot">Нет такого пункта? Откройте {what} в Chrome: внутри Telegram, WhatsApp и Instagram он может не показываться.</p>
               </>
             )}
             <div className="sheet-actions"><button type="button" className="btn btn-primary" onClick={close}>Понятно</button></div>
